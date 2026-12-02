@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07111f">
+<title>SKR AI TRADING BOT</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111f;color:#eef5ff;font-family:Arial,sans-serif;padding:18px}
+header{padding:18px 0}
+h1{color:#35d6a0;font-size:24px;margin:0}
+.sub{color:#91a4bb;font-size:13px;margin-top:7px}
+.panel{background:#101e30;border:1px solid #243750;border-radius:14px;padding:16px;margin:14px 0}
+button,select{background:#19334b;color:white;border:1px solid #36536d;padding:12px;border-radius:9px;margin:4px}
+button.active{background:#087f61}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.coin{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #293b50}
+.green{color:#35d6a0}.yellow{color:#ffd166}
+small{color:#91a4bb}
+</style>
+</head>
+<body>
+<header>
+<h1>SKR AI TRADING BOT</h1>
+<div class="sub">Binance Spot + Futures | Demo Dashboard</div>
+</header>
+
+<div class="panel">
+<h3>Trading Market</h3>
+<div class="row">
+<button class="active" onclick="market('Spot',this)">SPOT</button>
+<button onclick="market('Futures',this)">FUTURES</button>
+</div>
+<p id="market">Selected: Spot</p>
+</div>
+
+<div class="panel">
+<h3>Timeframe</h3>
+<div class="row">
+<button onclick="tf('5m')">5m</button>
+<button onclick="tf('15m')">15m</button>
+<button onclick="tf('1h')">1h</button>
+<button onclick="tf('4h')">4h</button>
+<button onclick="tf('1d')">1d</button>
+</div>
+<p id="time">Selected: 15m</p>
+</div>
+
+<div class="panel">
+<h3>Market Signals</h3>
+<small>Sample data only — not live Binance signals</small>
+<div id="coins"></div>
+</div>
+
+<div class="panel">
+<h3>Risk Management</h3>
+<p>Auto Trading: <span class="yellow">OFF</span></p>
+<p>API Connection: <span class="yellow">Not Connected</span></p>
+<p>Mode: Demo only</p>
+</div>
+
+<script>
+const list=["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","INJ/USDT"];
+document.getElementById("coins").innerHTML=list.map(c=>
+`<div class="coin"><b>${c}</b><span class="yellow">WAIT</span></div>`
+).join("");
+function market(m,b){
+document.getElementById("market").textContent="Selected: "+m;
+document.querySelectorAll(".panel button").forEach(x=>x.classList.remove("active"));
+b.classList.add("active");
+}
+function tf(t){document.getElementById("time").textContent="Selected: "+t;}
+</script>
+</body>
+</html>
