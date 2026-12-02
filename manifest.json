@@ -1,0 +1,8 @@
+{
+  "name": "SKR AI TRADING BOT",
+  "short_name": "SKR BOT",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f"
+}
