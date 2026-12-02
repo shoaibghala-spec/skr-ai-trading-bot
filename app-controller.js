@@ -1,42 +1,127 @@
-
+ 
 // SKR AI TRADING BOT
-// Main App Controller
-// Public market data only - no real trades
+// Spot Technical Signal Dashboard
+// Rule-based signals only. No real trades.
 
 const SKR_CONTROLLER = {
 
   async start() {
-    console.log("SKR AI TRADING BOT starting...");
+    this.createPanel();
+    await this.refreshSignals();
 
-    if (typeof SKR_SCANNER === "undefined") {
-      console.error("Market scanner not loaded");
+    document.getElementById("refresh")
+      ?.addEventListener("click", () => this.refreshSignals());
+
+    document.getElementById("timeframe")
+      ?.addEventListener("change", () => this.refreshSignals());
+
+    document.getElementById("market")
+      ?.addEventListener("change", () => this.refreshSignals());
+  },
+
+  createPanel() {
+    if (document.getElementById("signalPanel")) return;
+
+    const panel = document.createElement("div");
+    panel.id = "signalPanel";
+    panel.className = "panel";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Technical Analysis Signals";
+
+    const note = document.createElement("p");
+    note.className = "small";
+    note.textContent =
+      "Spot candle analysis | Rule-based signals | Demo only";
+
+    const list = document.createElement("div");
+    list.id = "signalList";
+    list.textContent = "Preparing signals...";
+
+    panel.append(heading, note, list);
+
+    const coinPanel = document.getElementById("coins")
+      ?.closest(".panel");
+
+    if (coinPanel) {
+      coinPanel.after(panel);
+    }
+  },
+
+  async refreshSignals() {
+    const list = document.getElementById("signalList");
+    if (!list) return;
+
+    if (document.getElementById("market").value === "futures") {
+      list.textContent =
+        "Futures candle analysis will be added in the next step.";
       return;
     }
 
-    await this.refresh();
-  },
+    list.textContent = "Analyzing 21 coins...";
 
-  async refresh() {
-    try {
-      const result = await SKR_SCANNER.scanAll();
+    const symbols = SKR_WATCHLIST.getAll();
+    const interval =
+      document.getElementById("timeframe").value;
 
-      if (!result || !result.markets) {
-        console.log("Market data not available");
-        return;
-      }
+    const results = await Promise.all(
+      symbols.map(async symbol => {
+        try {
+          const result = await SKR_CANDLES.getCandles(
+            symbol, interval, 100
+          );
 
-      console.log("Market data loaded:", result.markets);
+          if (result.status !== "READY") {
+            return { symbol, signal: "DATA ERROR" };
+          }
 
-      return result.markets;
+          const analysis = SKR_AI.analyze(
+            result.candles, []
+          );
 
-    } catch (error) {
-      console.error("Refresh error:", error);
-    }
+          return {
+            symbol,
+            signal: analysis.signal,
+            rsi: analysis.rsi,
+            score: analysis.technicalScore
+          };
+
+        } catch (error) {
+          return { symbol, signal: "ERROR" };
+        }
+      })
+    );
+
+    list.replaceChildren();
+
+    results.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "coin";
+
+      const name = document.createElement("span");
+      name.textContent = item.symbol;
+
+      const signal = document.createElement("strong");
+      signal.textContent = item.signal;
+
+      signal.style.color =
+        item.signal === "BUY" ? "#00e5a0" :
+        item.signal === "SELL" ? "#ff657a" :
+        "#ffd166";
+
+      const details = document.createElement("span");
+      details.textContent =
+        Number.isFinite(item.rsi)
+          ? "RSI " + item.rsi.toFixed(1)
+          : "--";
+
+      row.append(name, signal, details);
+      list.append(row);
+    });
   }
 
 };
 
-// Start only after page loads
 if (typeof window !== "undefined") {
   window.addEventListener("load", () => {
     SKR_CONTROLLER.start();
