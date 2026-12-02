@@ -122,6 +122,12 @@ return {
 
       const details = document.createElement("span");
       details.textContent =
+  "RSI " + (Number.isFinite(item.rsi)
+    ? item.rsi.toFixed(1) : "--") +
+  " | Vol: " + item.volume +
+  (Number.isFinite(item.ratio)
+    ? " (" + item.ratio + "x)" : "") +
+  " | " + (item.confirmation || "NOT CONFIRMED");
         "RSI " + (Number.isFinite(item.rsi)
           ? item.rsi.toFixed(1) : "--") +
         " | Vol: " + item.volume +
