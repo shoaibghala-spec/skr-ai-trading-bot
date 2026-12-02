@@ -1,13 +1,8 @@
- 
-// SKR AI TRADING BOT
-// Spot Technical Signal Dashboard
-// Rule-based signals only. No real trades.
-
+  
 const SKR_CONTROLLER = {
 
   async start() {
     this.createPanel();
-    await this.refreshSignals();
 
     document.getElementById("refresh")
       ?.addEventListener("click", () => this.refreshSignals());
@@ -17,6 +12,8 @@ const SKR_CONTROLLER = {
 
     document.getElementById("market")
       ?.addEventListener("change", () => this.refreshSignals());
+
+    await this.refreshSignals();
   },
 
   createPanel() {
@@ -30,7 +27,6 @@ const SKR_CONTROLLER = {
     heading.textContent = "Technical Analysis Signals";
 
     const note = document.createElement("p");
-    note.className = "small";
     note.textContent =
       "Spot candle analysis | Rule-based signals | Demo only";
 
@@ -43,26 +39,24 @@ const SKR_CONTROLLER = {
     const coinPanel = document.getElementById("coins")
       ?.closest(".panel");
 
-    if (coinPanel) {
-      coinPanel.after(panel);
-    }
+    if (coinPanel) coinPanel.after(panel);
   },
 
   async refreshSignals() {
     const list = document.getElementById("signalList");
     if (!list) return;
 
-    if (document.getElementById("market").value === "futures") {
+    if (document.getElementById("market")?.value === "futures") {
       list.textContent =
-        "Futures candle analysis will be added in the next step.";
+        "Futures analysis will be added later.";
       return;
     }
 
-    list.textContent = "Analyzing 21 coins...";
+    list.textContent = "Analyzing coins...";
 
     const symbols = SKR_WATCHLIST.getAll();
     const interval =
-      document.getElementById("timeframe").value;
+      document.getElementById("timeframe")?.value || "15m";
 
     const results = await Promise.all(
       symbols.map(async symbol => {
@@ -79,11 +73,17 @@ const SKR_CONTROLLER = {
             result.candles, []
           );
 
+          const volume =
+            typeof SKR_VOLUME_CONFIRMATION !== "undefined"
+              ? SKR_VOLUME_CONFIRMATION.analyze(result.candles)
+              : null;
+
           return {
             symbol,
             signal: analysis.signal,
             rsi: analysis.rsi,
-            score: analysis.technicalScore
+            volume: volume?.volume || "NOT LOADED",
+            ratio: volume?.ratio
           };
 
         } catch (error) {
@@ -103,7 +103,6 @@ const SKR_CONTROLLER = {
 
       const signal = document.createElement("strong");
       signal.textContent = item.signal;
-
       signal.style.color =
         item.signal === "BUY" ? "#00e5a0" :
         item.signal === "SELL" ? "#ff657a" :
@@ -111,9 +110,11 @@ const SKR_CONTROLLER = {
 
       const details = document.createElement("span");
       details.textContent =
-        Number.isFinite(item.rsi)
-          ? "RSI " + item.rsi.toFixed(1)
-          : "--";
+        "RSI " + (Number.isFinite(item.rsi)
+          ? item.rsi.toFixed(1) : "--") +
+        " | Vol: " + item.volume +
+        (Number.isFinite(item.ratio)
+          ? " (" + item.ratio + "x)" : "");
 
       row.append(name, signal, details);
       list.append(row);
@@ -122,8 +123,6 @@ const SKR_CONTROLLER = {
 
 };
 
-if (typeof window !== "undefined") {
-  window.addEventListener("load", () => {
-    SKR_CONTROLLER.start();
-  });
-}
+window.addEventListener("load", () => {
+  SKR_CONTROLLER.start();
+});
