@@ -77,14 +77,26 @@ const SKR_CONTROLLER = {
             typeof SKR_VOLUME_CONFIRMATION !== "undefined"
               ? SKR_VOLUME_CONFIRMATION.analyze(result.candles)
               : null;
+const rsi = analysis.rsi;
 
-          return {
-            symbol,
-            signal: analysis.signal,
-            rsi: analysis.rsi,
-            volume: volume?.volume || "NOT LOADED",
-            ratio: volume?.ratio
-          };
+const rsiConfirmed =
+  analysis.signal === "BUY"
+    ? rsi > 50 && rsi < 70
+    : analysis.signal === "SELL"
+      ? rsi < 50 && rsi > 30
+      : false;
+
+const confirmed =
+  rsiConfirmed && volume?.confirmed === true;
+
+return {
+  symbol,
+  signal: analysis.signal,
+  rsi,
+  volume: volume?.volume || "NOT LOADED",
+  ratio: volume?.ratio,
+  confirmation: confirmed ? "CONFIRMED" : "NOT CONFIRMED"
+};
 
         } catch (error) {
           return { symbol, signal: "ERROR" };
