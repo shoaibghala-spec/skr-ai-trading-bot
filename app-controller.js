@@ -73,7 +73,8 @@ const SKR_CONTROLLER = {
             result.candles, []
           );
 
-          const volume =
+          const volume =const trend =
+  SKR_INDICATORS.getTrendLayers(result.candles);
             typeof SKR_VOLUME_CONFIRMATION !== "undefined"
               ? SKR_VOLUME_CONFIRMATION.analyze(result.candles)
               : null;
@@ -89,7 +90,8 @@ const rsiConfirmed =
 const confirmed =
   rsiConfirmed && volume?.confirmed === true;
 
-return {
+return {ema: trend.ema,
+macd: trend.macd,
   symbol,
   signal: analysis.signal,
   rsi,
