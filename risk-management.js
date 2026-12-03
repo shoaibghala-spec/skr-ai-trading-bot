@@ -1,10 +1,10 @@
+   
 // SKR AI TRADING BOT
 // Risk Management Calculator
 // Calculation only — no real trades.
 
 const SKR_RISK = {
 
-  calculate({
   detectMarketDanger(candles) {
 
     if (!Array.isArray(candles) || candles.length < 21) {
@@ -19,9 +19,13 @@ const SKR_RISK = {
       const high = Number(c.high);
       const low = Number(c.low);
 
-      if (!Number.isFinite(high) ||
-          !Number.isFinite(low) ||
-          high <= 0 || low <= 0 || high < low) {
+      if (
+        !Number.isFinite(high) ||
+        !Number.isFinite(low) ||
+        high <= 0 ||
+        low <= 0 ||
+        high < low
+      ) {
         return null;
       }
 
@@ -56,6 +60,7 @@ const SKR_RISK = {
     };
   },
 
+  calculate({
     entryPrice,
     side = "BUY",
     riskPercent = 1,
