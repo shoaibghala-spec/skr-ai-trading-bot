@@ -80,6 +80,31 @@ const SKR_INDICATORS = {
     };
   },
 
+  getTrendLayers(candles) {
+    const data = this.calculate(candles);
+
+    if (data.status !== "READY") {
+      return {
+        ema: "UNKNOWN",
+        macd: "UNKNOWN"
+      };
+    }
+
+    return {
+      ema: data.ema7 > data.ema25
+        ? "BUY"
+        : data.ema7 < data.ema25
+          ? "SELL"
+          : "NEUTRAL",
+
+      macd: data.macd.macdLine > 0
+        ? "BUY"
+        : data.macd.macdLine < 0
+          ? "SELL"
+          : "NEUTRAL"
+    };
+  },
+
   calculate(candles) {
     const closes = candles.map(c => Number(c.close));
 
