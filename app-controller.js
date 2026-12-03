@@ -120,27 +120,12 @@ return {
         item.signal === "SELL" ? "#ff657a" :
         "#ffd166";
 
-      const details = document.createElement("span");
-      details.textContent =
+     const details = document.createElement("span");
+
+details.textContent =
   "RSI " + (Number.isFinite(item.rsi)
     ? item.rsi.toFixed(1) : "--") +
   " | Vol: " + item.volume +
   (Number.isFinite(item.ratio)
     ? " (" + item.ratio + "x)" : "") +
   " | " + (item.confirmation || "NOT CONFIRMED");
-        "RSI " + (Number.isFinite(item.rsi)
-          ? item.rsi.toFixed(1) : "--") +
-        " | Vol: " + item.volume +
-        (Number.isFinite(item.ratio)
-          ? " (" + item.ratio + "x)" : "");
-
-      row.append(name, signal, details);
-      list.append(row);
-    });
-  }
-
-};
-
-window.addEventListener("load", () => {
-  SKR_CONTROLLER.start();
-});
