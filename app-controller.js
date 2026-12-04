@@ -1,11 +1,15 @@
-  
+ 
 const SKR_CONTROLLER = {
 
   async start() {
     this.createPanel();
+    this.createNewsPanel();
 
     document.getElementById("refresh")
-      ?.addEventListener("click", () => this.refreshSignals());
+      ?.addEventListener("click", () => {
+        this.refreshSignals();
+        this.refreshNews();
+      });
 
     document.getElementById("timeframe")
       ?.addEventListener("change", () => this.refreshSignals());
@@ -13,7 +17,10 @@ const SKR_CONTROLLER = {
     document.getElementById("market")
       ?.addEventListener("change", () => this.refreshSignals());
 
-    await this.refreshSignals();
+    await Promise.all([
+      this.refreshSignals(),
+      this.refreshNews()
+    ]);
   },
 
   createPanel() {
@@ -40,6 +47,113 @@ const SKR_CONTROLLER = {
       ?.closest(".panel");
 
     if (coinPanel) coinPanel.after(panel);
+    else document.body.append(panel);
+  },
+
+  createNewsPanel() {
+    if (document.getElementById("economicNewsPanel")) return;
+
+    const panel = document.createElement("div");
+    panel.id = "economicNewsPanel";
+    panel.className = "panel";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "SKR AI News & Economic Calendar";
+
+    const note = document.createElement("p");
+    note.textContent =
+      "Upcoming events | 4-hour alerts | Market risk information";
+
+    const list = document.createElement("div");
+    list.id = "economicNewsList";
+    list.textContent = "Loading economic calendar...";
+
+    panel.append(heading, note, list);
+
+    const signalPanel = document.getElementById("signalPanel");
+
+    if (signalPanel) signalPanel.after(panel);
+    else document.body.append(panel);
+  },
+
+  async refreshNews() {
+    const list = document.getElementById("economicNewsList");
+    if (!list) return;
+
+    if (typeof SKR_ECONOMIC_CALENDAR === "undefined") {
+      list.textContent = "Economic calendar module not loaded.";
+      return;
+    }
+
+    list.textContent = "Checking upcoming events...";
+
+    const result =
+      await SKR_ECONOMIC_CALENDAR.getUpcomingEvents();
+
+    list.replaceChildren();
+
+    if (result.status !== "READY") {
+      list.textContent =
+        "Economic calendar unavailable. Secure news backend is not connected yet.";
+      return;
+    }
+
+    if (!result.events.length) {
+      list.textContent = "No upcoming events available.";
+      return;
+    }
+
+    result.events.forEach(event => {
+      const row = document.createElement("div");
+      row.className = "coin";
+      row.style.display = "block";
+      row.style.padding = "12px 3px";
+
+      const title = document.createElement("strong");
+      title.textContent = event.title;
+
+      const impact = document.createElement("p");
+      impact.textContent =
+        "Country: " + event.country +
+        " | Impact: " + event.impact;
+
+      const eventTime = new Date(event.time);
+
+      const time = document.createElement("p");
+      time.textContent =
+        "Event time: " + eventTime.toLocaleString();
+
+      const alert =
+        SKR_ECONOMIC_CALENDAR.getAlert(event.time);
+
+      const alertText = document.createElement("p");
+
+      if (alert.status === "ALERT_WINDOW") {
+        alertText.textContent =
+          "4-HOUR ALERT: Important event approaching. " +
+          alert.remainingMinutes + " minutes remaining.";
+        alertText.style.color = "#ffd166";
+      } else {
+        const remaining =
+          eventTime.getTime() - Date.now();
+
+        const hours = Math.floor(remaining / 3600000);
+        const minutes = Math.floor(
+          (remaining % 3600000) / 60000
+        );
+
+        alertText.textContent =
+          "Countdown: " + hours + "h " + minutes + "m remaining";
+      }
+
+      const forecast = document.createElement("p");
+      forecast.textContent =
+        "Forecast: " + event.forecast +
+        " | Previous: " + event.previous;
+
+      row.append(title, impact, time, alertText, forecast);
+      list.append(row);
+    });
   },
 
   async refreshSignals() {
@@ -79,11 +193,14 @@ const SKR_CONTROLLER = {
 
           const analysis = SKR_AI.analyze(candles, []);
 
-          const volume = SKR_VOLUME_CONFIRMATION.analyze(candles);
+          const volume =
+            SKR_VOLUME_CONFIRMATION.analyze(candles);
 
-          const trend = SKR_INDICATORS.getTrendLayers(candles);
+          const trend =
+            SKR_INDICATORS.getTrendLayers(candles);
 
-          const risk = SKR_RISK.detectMarketDanger(candles);
+          const risk =
+            SKR_RISK.detectMarketDanger(candles);
 
           const rsi = Number(analysis.rsi);
 
