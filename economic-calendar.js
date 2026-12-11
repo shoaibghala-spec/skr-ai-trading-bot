@@ -5,7 +5,7 @@
 
 const SKR_ECONOMIC_CALENDAR = {
 
-  endpoint: "/api/economic-calendar",
+  endpoint: "https://skr-ai-news-api.shoaibghala.workers.dev/api/economic-calendar",
 
   alertHours: 4,
 
