@@ -3,7 +3,7 @@
 // News is loaded from a future secure backend.
 
 const SKR_NEWS = {
-  endpoint: "/api/news",
+  endpoint: "https://skr-ai-news-api.shoaibghala.workers.dev/api/news",
 
   classifySentiment(text) {
     const positive = [
