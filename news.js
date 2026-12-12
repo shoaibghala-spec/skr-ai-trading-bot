@@ -1,6 +1,6 @@
+
 // SKR AI TRADING BOT
-// Crypto News Center
-// News is loaded from a future secure backend.
+// Live Crypto News Center
 
 const SKR_NEWS = {
   endpoint: "https://skr-ai-news-api.shoaibghala.workers.dev/api/news",
@@ -8,12 +8,14 @@ const SKR_NEWS = {
   classifySentiment(text) {
     const positive = [
       "approval", "adoption", "partnership",
-      "surge", "growth", "bullish"
+      "surge", "growth", "bullish", "rally",
+      "gain", "recovery", "upgrade"
     ];
 
     const negative = [
       "hack", "ban", "lawsuit", "crash",
-      "fraud", "bearish"
+      "fraud", "bearish", "drop", "fall",
+      "loss", "risk", "selloff"
     ];
 
     const content = String(text).toLowerCase();
@@ -42,25 +44,39 @@ const SKR_NEWS = {
 
       const data = await response.json();
 
+      if (!Array.isArray(data.articles)) {
+        throw new Error("Invalid news data");
+      }
+
+      const articles = data.articles.map(article => {
+        const title = article.title || "Untitled";
+        const summary = article.summary || "No summary available.";
+
+        return {
+          title,
+          summary,
+          source: article.source || "Unknown",
+          url: article.url || "",
+          publishedAt: article.publishedAt || "",
+          sentiment: this.classifySentiment(
+            title + " " + summary
+          )
+        };
+      });
+
       return {
         status: "LIVE",
-        articles: Array.isArray(data.articles)
-          ? data.articles.map(article => ({
-              title: article.title || "Untitled",
-              source: article.source || "Unknown",
-              url: article.url || "",
-              publishedAt: article.publishedAt || "",
-              sentiment: this.classifySentiment(
-                article.title || ""
-              )
-            }))
-          : []
+        articles,
+        message: articles.length
+          ? "Live crypto news loaded successfully."
+          : "No news articles available."
       };
+
     } catch (error) {
       return {
         status: "UNAVAILABLE",
         articles: [],
-        message: "Secure news backend is not connected yet."
+        message: "Live news service is temporarily unavailable."
       };
     }
   }
