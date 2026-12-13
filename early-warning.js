@@ -56,17 +56,26 @@ const SKR_EARLY_WARNING = {
     let status = "WAIT";
     let level = "LOW";
 
+    const hasRisk =
+      riskScore >= 1;
+
+    const hasEnoughConfirmation =
+      positiveScore >= 3 &&
+      data.volumeConfirmed === true &&
+      data.technicalConfirmed === true &&
+      data.dataReady === true;
+
     if (riskScore >= 3) {
       status = "RISK_WARNING";
       level = "HIGH";
-    } else if (riskScore >= 1) {
+    } else if (hasRisk) {
       status = "CAUTION";
       level = "MEDIUM";
-    } else if (
-      positiveScore >= 3 &&
-      data.volumeConfirmed === true
-    ) {
+    } else if (hasEnoughConfirmation) {
       status = "POSITIVE_CLEARANCE";
+      level = "POSITIVE";
+    } else {
+      status = "WAIT";
       level = "LOW";
     }
 
@@ -79,7 +88,7 @@ const SKR_EARLY_WARNING = {
       confirmations,
       message:
         status === "POSITIVE_CLEARANCE"
-          ? "Positive market conditions confirmed."
+          ? "Positive conditions confirmed. This is not a guaranteed BUY signal."
           : status === "RISK_WARNING"
           ? "High market risk detected. Be careful."
           : status === "CAUTION"
