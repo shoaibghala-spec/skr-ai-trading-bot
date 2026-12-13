@@ -309,7 +309,15 @@ newsList.textContent = "Loading live crypto news...";
 
           const trend =
             SKR_INDICATORS.getTrendLayers(candles);
+const technicalConfirmed =
+  ["BUY", "SELL"].includes(analysis.signal) &&
+  trend.ema === analysis.signal &&
+  trend.macd === analysis.signal;
 
+const dataReady =
+  candles.length >= 50 &&
+  Number.isFinite(Number(analysis.rsi)) &&
+  volume.status === "READY";
           const risk =
             SKR_RISK.detectMarketDanger(candles);
 
