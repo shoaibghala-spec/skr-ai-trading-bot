@@ -92,6 +92,60 @@ newsList.textContent = "Loading live crypto news...";
         const newsResult = await SKR_NEWS.getNews();
 
         newsList.replaceChildren();
+       
+        // SKR AI NEWS WARNING
+        if (typeof SKR_EARLY_WARNING !== "undefined") {
+          const counts = {
+            POSITIVE: 0,
+            NEGATIVE: 0,
+            NEUTRAL: 0
+          };
+
+          newsResult.articles.forEach(article => {
+            if (counts[article.sentiment] !== undefined) {
+              counts[article.sentiment]++;
+            }
+          });
+
+          let newsSentiment = "NEUTRAL";
+
+          if (counts.NEGATIVE > counts.POSITIVE) {
+            newsSentiment = "NEGATIVE";
+          } else if (counts.POSITIVE > counts.NEGATIVE) {
+            newsSentiment = "POSITIVE";
+          }
+
+          const analysis = SKR_EARLY_WARNING.analyze({
+            newsSentiment
+          });
+
+          const warningBox = document.createElement("div");
+          warningBox.className = "coin";
+          warningBox.style.padding = "12px";
+          warningBox.style.marginBottom = "12px";
+
+          const warningTitle = document.createElement("strong");
+          warningTitle.textContent =
+            "SKR AI NEWS: " + analysis.status;
+
+          const warningMessage = document.createElement("p");
+          warningMessage.textContent = analysis.message;
+
+          const newsCount = document.createElement("p");
+          newsCount.textContent =
+            "Positive: " + counts.POSITIVE +
+            " | Negative: " + counts.NEGATIVE +
+            " | Neutral: " + counts.NEUTRAL;
+
+          warningBox.append(
+            warningTitle,
+            warningMessage,
+            newsCount
+          );
+
+          newsList.append(warningBox);
+        }
+
 
         if (newsResult.status !== "LIVE") {
           newsList.textContent = newsResult.message || "News unavailable.";
