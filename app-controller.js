@@ -380,6 +380,7 @@ const earlyWarning = SKR_EARLY_WARNING.analyze({
             symbol,
             signal: analysis.signal,
             verdict: verdict.verdict,
+           earlyWarning: earlyWarning.status,
             status: verdict.status,
             reason: danger
               ? risk.reason
@@ -435,6 +436,20 @@ const earlyWarning = SKR_EARLY_WARNING.analyze({
         " | MACD: " + (item.macd || "--");
 
       const safety = document.createElement("p");
+     const early = document.createElement("p");
+
+early.textContent =
+  "SKR AI EARLY WARNING: " +
+  (item.earlyWarning || "WAIT");
+
+early.style.fontWeight = "bold";
+
+early.style.color =
+  item.earlyWarning === "RISK_WARNING"
+    ? "#ff657a"
+    : item.earlyWarning === "POSITIVE_CLEARANCE"
+      ? "#00e5a0"
+      : "#ffd166";
 
       safety.textContent =
         "Risk: " + (item.risk || "--") +
@@ -444,8 +459,8 @@ const earlyWarning = SKR_EARLY_WARNING.analyze({
       reason.textContent =
         "Reason: " + (item.reason || "Analysis incomplete");
 
-      row.append(heading, details, safety, reason);
-      list.append(row);
+   row.append(heading, details, early, safety, reason);
+list.append(row);
     });
   }
 
