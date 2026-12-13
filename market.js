@@ -67,3 +67,49 @@ const SKR_MARKET = {
     }
   }
 };
+
+  async getVolumeConfirmation(symbol) {
+    try {
+      const pair = symbol.replace("/", "");
+
+      const response = await fetch(
+        `${this.baseUrl}/api/v3/klines?symbol=${pair}&interval=1h&limit=22`
+      );
+
+      if (!response.ok) {
+        throw new Error("Volume data unavailable");
+      }
+
+      const candles = await response.json();
+
+      // آخری مکمل ہونے والی candle
+      const completed = candles.slice(0, -1);
+      const currentVolume = Number(
+        completed[completed.length - 1][7]
+      );
+
+      // پچھلی 20 مکمل candles کا اوسط
+      const previous = completed.slice(-21, -1);
+
+      const averageVolume =
+        previous.reduce(
+          (sum, candle) => sum + Number(candle[7]),
+          0
+        ) / previous.length;
+
+      return {
+        symbol,
+        currentVolume,
+        averageVolume,
+        confirmed: currentVolume > averageVolume * 1.5,
+        status: "LIVE"
+      };
+
+    } catch (error) {
+      return {
+        symbol,
+        confirmed: null,
+        status: "UNAVAILABLE"
+      };
+    }
+  },
