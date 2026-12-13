@@ -364,7 +364,18 @@ const dataReady =
             layers,
             danger
           );
-
+const earlyWarning = SKR_EARLY_WARNING.analyze({
+  newsSentiment: "NEUTRAL",
+  priceChange: null,
+  volumeConfirmed:
+    volume.status === "READY"
+      ? volume.confirmed
+      : null,
+  technicalConfirmed,
+  dataReady,
+  openInterestConfirmed: false,
+  openInterestRisk: false
+});
           return {
             symbol,
             signal: analysis.signal,
