@@ -36,12 +36,15 @@ const SKR_CONTROLLER = {
     const note = document.createElement("p");
     note.textContent =
       "Technical analysis | Volume | Trend | Risk | Demo only";
-
+   
+const newsList = document.createElement("div");
+newsList.id = "liveNewsList";
+newsList.textContent = "Loading live crypto news...";
     const list = document.createElement("div");
     list.id = "signalList";
     list.textContent = "Preparing analysis...";
 
-    panel.append(heading, note, list);
+    panel.append(heading, note, newsList, list);
 
     const coinPanel = document.getElementById("coins")
       ?.closest(".panel");
@@ -77,6 +80,60 @@ const SKR_CONTROLLER = {
   },
 
   async refreshNews() {
+   
+    const newsList = document.getElementById("liveNewsList");
+
+    if (newsList) {
+      newsList.textContent = "Loading live crypto news...";
+
+      if (typeof SKR_NEWS === "undefined") {
+        newsList.textContent = "News module not loaded.";
+      } else {
+        const newsResult = await SKR_NEWS.getNews();
+
+        newsList.replaceChildren();
+
+        if (newsResult.status !== "LIVE") {
+          newsList.textContent = newsResult.message || "News unavailable.";
+        } else if (!newsResult.articles.length) {
+          newsList.textContent = "No news available.";
+        } else {
+          newsResult.articles.forEach(article => {
+            const row = document.createElement("div");
+            row.className = "coin";
+            row.style.display = "block";
+            row.style.padding = "12px 3px";
+
+            const title = document.createElement("strong");
+            title.textContent = article.title;
+
+            const summary = document.createElement("p");
+            summary.textContent = article.summary;
+
+            const details = document.createElement("p");
+            details.textContent =
+              article.source + " | " +
+              (article.publishedAt || "Date unavailable") +
+              " | Sentiment: " + article.sentiment;
+
+            row.append(title, summary, details);
+
+            if (article.url &&
+                article.url.startsWith("https://")) {
+              const link = document.createElement("a");
+              link.href = article.url;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = "Read Full News";
+              row.append(link);
+            }
+
+            newsList.append(row);
+          });
+        }
+      }
+    }
+
     const list = document.getElementById("economicNewsList");
     if (!list) return;
 
