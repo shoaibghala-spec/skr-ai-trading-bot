@@ -322,7 +322,17 @@ const dataReady =
             SKR_RISK.detectMarketDanger(candles);
 
           const rsi = Number(analysis.rsi);
+const warnings = [];
 
+if (Number.isFinite(rsi) && rsi >= 75) {
+  warnings.push("HIGH RSI WARNING");
+}
+
+if (volume.status === "READY" && volume.confirmed === false) {
+  warnings.push("LOW VOLUME WARNING");
+}
+
+         
           const rsiLayer =
             analysis.signal === "BUY" &&
             rsi > 50 && rsi < 70
@@ -359,7 +369,10 @@ const dataReady =
 
           const danger =
             risk.status !== "READY" || risk.danger === true;
-
+if (danger) {
+  warnings.push("MARKET RISK WARNING");
+}
+         
           const verdict = SKR_VERDICT_ENGINE.evaluate(
             layers,
             danger
@@ -381,6 +394,7 @@ const earlyWarning = SKR_EARLY_WARNING.analyze({
             signal: analysis.signal,
             verdict: verdict.verdict,
            earlyWarning: earlyWarning.status,
+           warnings,
             status: verdict.status,
             reason: danger
               ? risk.reason
@@ -437,7 +451,16 @@ const earlyWarning = SKR_EARLY_WARNING.analyze({
 
       const safety = document.createElement("p");
      const early = document.createElement("p");
+const warningText = document.createElement("p");
 
+warningText.textContent =
+  warnings.length > 0
+    ? "WARNINGS: " + warnings.join(" | ")
+    : "WARNINGS: None";
+
+warningText.style.color =
+  warnings.length > 0 ? "#ff657a" : "#00e5a0";
+     
 early.textContent =
   "SKR AI EARLY WARNING: " +
   (item.earlyWarning || "WAIT");
@@ -459,7 +482,7 @@ early.style.color =
       reason.textContent =
         "Reason: " + (item.reason || "Analysis incomplete");
 
-   row.append(heading, details, early, safety, reason);
+  row.append(heading, details, early, warningText, safety, reason);
 list.append(row);
     });
   }
