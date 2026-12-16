@@ -341,7 +341,8 @@ const SKR_CONTROLLER = {
         return;
       }
 
-      const symbols = SKR_WATCHLIST.getAll();
+     await SKR_WATCHLIST.load();
+const symbols = SKR_WATCHLIST.getAll();
 
       if (!Array.isArray(symbols) || !symbols.length) {
         list.textContent = "No coins found in watchlist.";
