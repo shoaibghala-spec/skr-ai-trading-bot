@@ -5,9 +5,44 @@
 
 const SKR_ECONOMIC_CALENDAR = {
 
-  endpoint: "https://skr-ai-news-api.shoaibghala.workers.dev/api/economic-calendar",
+  endpoint:
+    "https://skr-ai-news-api.shoaibghala.workers.dev/api/economic-calendar",
 
   alertHours: 4,
+
+  classifyEvent(title = "") {
+    const name = title.toUpperCase();
+
+    const categories = [
+      ["CORE CPI", "CORE CPI"],
+      ["CPI", "CPI"],
+      ["CORE PPI", "CORE PPI"],
+      ["PPI", "PPI"],
+      ["PCE", "PCE"],
+      ["NON-FARM", "NFP"],
+      ["NONFARM", "NFP"],
+      ["PAYROLL", "NFP"],
+      ["FOMC", "FOMC"],
+      ["INTEREST RATE", "INTEREST RATE"],
+      ["RATE DECISION", "INTEREST RATE"],
+      ["GDP", "GDP"],
+      ["RETAIL SALES", "RETAIL SALES"],
+      ["UNEMPLOYMENT", "UNEMPLOYMENT"],
+      ["JOBLESS", "JOBLESS CLAIMS"],
+      ["PMI", "PMI"],
+      ["ISM", "ISM"],
+      ["CONSUMER CONFIDENCE", "CONSUMER CONFIDENCE"],
+      ["DURABLE GOODS", "DURABLE GOODS"]
+    ];
+
+    for (const [keyword, category] of categories) {
+      if (name.includes(keyword)) {
+        return category;
+      }
+    }
+
+    return "OTHER";
+  },
 
   async getUpcomingEvents() {
     try {
@@ -24,18 +59,32 @@ const SKR_ECONOMIC_CALENDAR = {
       }
 
       const events = data.events
-        .map(event => ({
-          title: event.title || "Unknown Event",
-          country: event.country || "Unknown",
-          impact: ["HIGH", "MEDIUM", "LOW"].includes(
-            event.impact
-          ) ? event.impact : "UNKNOWN",
-          time: event.time || "",
-          forecast: event.forecast || "N/A",
-          previous: event.previous || "N/A"
-        }))
+        .map(event => {
+          const title = event.title || "Unknown Event";
+
+          return {
+            title,
+            category: this.classifyEvent(title),
+
+            country: event.country || "Unknown",
+            currency: event.currency || "USD",
+
+            impact: ["HIGH", "MEDIUM", "LOW"].includes(
+              String(event.impact || "").toUpperCase()
+            )
+              ? String(event.impact).toUpperCase()
+              : "UNKNOWN",
+
+            time: event.time || "",
+
+            actual: event.actual ?? "N/A",
+            forecast: event.forecast ?? "N/A",
+            previous: event.previous ?? "N/A"
+          };
+        })
         .filter(event => {
           const time = new Date(event.time).getTime();
+
           return Number.isFinite(time) &&
             time > Date.now();
         })
@@ -45,14 +94,15 @@ const SKR_ECONOMIC_CALENDAR = {
 
       return {
         status: "READY",
-        events
+        events,
+        message: data.message || ""
       };
 
     } catch (error) {
       return {
         status: "UNAVAILABLE",
         events: [],
-        message:
+        message: error.message ||
           "Live economic calendar backend is not connected."
       };
     }
