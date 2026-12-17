@@ -1,5 +1,6 @@
+ 
 // SKR AI TRADING BOT
-// Binance Spot Candlestick Data
+// Enhanced Binance Spot Candlestick Data
 
 const SKR_CANDLES = {
 
@@ -26,35 +27,65 @@ const SKR_CANDLES = {
       };
     }
 
-    const safeLimit = Math.max(30, Math.min(500, Number(limit) || 100));
+    const safeLimit = Math.max(
+      30,
+      Math.min(500, Number(limit) || 100)
+    );
 
     try {
       const url =
         `${this.baseURL}/api/v3/klines` +
         `?symbol=${encodeURIComponent(symbol)}` +
-        `&interval=${interval}&limit=${safeLimit}`;
+        `&interval=${interval}` +
+        `&limit=${safeLimit}`;
 
       const response = await fetch(url);
 
       if (!response.ok) {
-        throw new Error("Candlestick API request failed");
+        throw new Error(
+          `Binance API error: ${response.status}`
+        );
       }
 
       const data = await response.json();
+
+      if (!Array.isArray(data) || data.length === 0) {
+        throw new Error("No candle data available");
+      }
+
+      const candles = data.map(c => ({
+        openTime: c[0],
+        open: Number(c[1]),
+        high: Number(c[2]),
+        low: Number(c[3]),
+        close: Number(c[4]),
+        volume: Number(c[5]),
+        closeTime: c[6],
+
+        quoteVolume: Number(c[7]),
+        trades: Number(c[8]),
+        takerBuyBaseVolume: Number(c[9]),
+        takerBuyQuoteVolume: Number(c[10])
+      }));
+
+      const valid = candles.every(c =>
+        Number.isFinite(c.open) &&
+        Number.isFinite(c.high) &&
+        Number.isFinite(c.low) &&
+        Number.isFinite(c.close) &&
+        Number.isFinite(c.volume) &&
+        Number.isFinite(c.quoteVolume)
+      );
+
+      if (!valid) {
+        throw new Error("Invalid candle values");
+      }
 
       return {
         status: "READY",
         symbol,
         interval,
-        candles: data.map(c => ({
-          openTime: c[0],
-          open: Number(c[1]),
-          high: Number(c[2]),
-          low: Number(c[3]),
-          close: Number(c[4]),
-          volume: Number(c[5]),
-          closeTime: c[6]
-        }))
+        candles
       };
 
     } catch (error) {
