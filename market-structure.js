@@ -1,51 +1,80 @@
-
+  
 // SKR AI TRADING BOT
-// Market Structure Engine
+// Improved Market Structure Engine
 
 const SKR_MARKET_STRUCTURE = {
 
-  analyze(candles, lookback = 50) {
+  analyze(candles, lookback = 100) {
+
+    const empty = {
+      status: "INSUFFICIENT_DATA",
+      price: null,
+      supports: [],
+      resistances: [],
+      nearestSupport: null,
+      nearestResistance: null,
+      structure: "UNKNOWN",
+      choch: "NONE",
+      fvgs: [],
+      orderBlocks: []
+    };
+
     if (!Array.isArray(candles) || candles.length < 20) {
-      return {
-        status: "INSUFFICIENT_DATA",
-        supports: [],
-        resistances: [],
-        fvgs: [],
-        orderBlocks: []
-      };
+      return empty;
     }
 
     const data = candles.slice(-lookback);
+
+    const valid = data.every(c =>
+      Number.isFinite(Number(c.open)) &&
+      Number.isFinite(Number(c.high)) &&
+      Number.isFinite(Number(c.low)) &&
+      Number.isFinite(Number(c.close)) &&
+      Number(c.high) >= Number(c.low)
+    );
+
+    if (!valid) return empty;
+
     const supports = [];
     const resistances = [];
     const fvgs = [];
     const orderBlocks = [];
 
-    // Find swing highs and lows
+    const price = Number(data[data.length - 1].close);
+
+    // 1. Swing Highs and Lows
     for (let i = 2; i < data.length - 2; i++) {
+
       const c = data[i];
 
       if (
-        c.high > data[i - 1].high &&
-        c.high > data[i - 2].high &&
-        c.high >= data[i + 1].high &&
-        c.high >= data[i + 2].high
+        Number(c.high) > Number(data[i - 1].high) &&
+        Number(c.high) > Number(data[i - 2].high) &&
+        Number(c.high) >= Number(data[i + 1].high) &&
+        Number(c.high) >= Number(data[i + 2].high)
       ) {
-        resistances.push(Number(c.high));
+        resistances.push({
+          price: Number(c.high),
+          index: i
+        });
       }
 
       if (
-        c.low < data[i - 1].low &&
-        c.low < data[i - 2].low &&
-        c.low <= data[i + 1].low &&
-        c.low <= data[i + 2].low
+        Number(c.low) < Number(data[i - 1].low) &&
+        Number(c.low) < Number(data[i - 2].low) &&
+        Number(c.low) <= Number(data[i + 1].low) &&
+        Number(c.low) <= Number(data[i + 2].low)
       ) {
-        supports.push(Number(c.low));
+        supports.push({
+          price: Number(c.low),
+          index: i
+        });
       }
     }
 
-    // Detect Fair Value Gaps
+    // 2. Fair Value Gaps
     for (let i = 2; i < data.length; i++) {
+
       const previous = data[i - 2];
       const current = data[i];
 
@@ -68,8 +97,9 @@ const SKR_MARKET_STRUCTURE = {
       }
     }
 
-    // Detect simple displacement-based Order Blocks
-    for (let i = 1; i < data.length - 1; i++) {
+    // 3. Simple Order Blocks
+    for (let i = 1; i < data.length; i++) {
+
       const previous = data[i - 1];
       const current = data[i];
 
@@ -106,45 +136,83 @@ const SKR_MARKET_STRUCTURE = {
       }
     }
 
-    const last = data[data.length - 1];
-    const price = Number(last.close);
+    // 4. Nearest Support and Resistance
+    const validSupports = supports
+      .filter(x => x.price <= price);
 
-    const nearest = (levels, direction) => {
-      const valid = levels.filter(Number.isFinite);
+    const validResistances = resistances
+      .filter(x => x.price >= price);
 
-      if (direction === "BELOW") {
-        return valid.filter(x => x <= price)
-          .sort((a, b) => b - a)[0] ?? null;
-      }
+    const nearestSupport = validSupports.length
+      ? validSupports.sort((a, b) => b.price - a.price)[0].price
+      : null;
 
-      return valid.filter(x => x >= price)
-        .sort((a, b) => a - b)[0] ?? null;
-    };
+    const nearestResistance = validResistances.length
+      ? validResistances.sort((a, b) => a.price - b.price)[0].price
+      : null;
 
-    const support = nearest(supports, "BELOW");
-    const resistance = nearest(resistances, "ABOVE");
+    // 5. Structure Break Detection
+    // Use previously confirmed swing levels,
+    // excluding the latest candle.
 
-    const previousClose = Number(data[data.length - 2].close);
+    const previousCandle = data[data.length - 2];
+    const previousClose = Number(previousCandle.close);
 
-    const bullishBreak =
-      resistance !== null &&
-      price > resistance &&
-      previousClose <= resistance;
+    const brokenHighs = resistances.filter(x =>
+      x.index < data.length - 2 &&
+      previousClose <= x.price &&
+      price > x.price
+    );
 
-    const bearishBreak =
-      support !== null &&
-      price < support &&
-      previousClose >= support;
+    const brokenLows = supports.filter(x =>
+      x.index < data.length - 2 &&
+      previousClose >= x.price &&
+      price < x.price
+    );
+
+    const bullishBreak = brokenHighs.length > 0;
+    const bearishBreak = brokenLows.length > 0;
+
+    let structure = "RANGE";
+    let choch = "NONE";
+
+    if (bullishBreak) {
+      structure = "BULLISH_BOS";
+    }
+
+    if (bearishBreak) {
+      structure = "BEARISH_BOS";
+    }
+
+    // CHOCH is a preliminary reversal hint.
+    // It is not a fully validated trend-state model.
+
+    if (bullishBreak && brokenHighs.length > 0) {
+      choch = "POSSIBLE_BULLISH_CHOCH";
+    }
+
+    if (bearishBreak && brokenLows.length > 0) {
+      choch = "POSSIBLE_BEARISH_CHOCH";
+    }
 
     return {
       status: "READY",
       price,
-      supports: supports.slice(-5),
-      resistances: resistances.slice(-5),
-      nearestSupport: support,
-      nearestResistance: resistance,
-      structure: bullishBreak ? "BULLISH_BOS" :
-        bearishBreak ? "BEARISH_BOS" : "RANGE",
+
+      supports: supports
+        .slice(-10)
+        .map(x => x.price),
+
+      resistances: resistances
+        .slice(-10)
+        .map(x => x.price),
+
+      nearestSupport,
+      nearestResistance,
+
+      structure,
+      choch,
+
       fvgs: fvgs.slice(-10),
       orderBlocks: orderBlocks.slice(-10)
     };
