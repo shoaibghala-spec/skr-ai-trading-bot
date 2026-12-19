@@ -1,5 +1,11 @@
+  
+ // SKR AI TRADING BOT
+ // Integrated Demo Trading Controller
+ // No real orders are executed.
 
 const SKR_CONTROLLER = {
+
+  started: false,
 
   async start() {
     if (this.started) return;
@@ -50,18 +56,17 @@ const SKR_CONTROLLER = {
 
     const note = document.createElement("p");
     note.textContent =
-      "Technical analysis | Volume | Trend | Risk | Demo only";
+      "Technical Analysis | Market Structure | Risk | Demo Only";
 
     const newsList = document.createElement("div");
     newsList.id = "liveNewsList";
-    newsList.textContent = "Loading live crypto news...";
+    newsList.textContent = "Loading crypto news...";
 
     let list = existingList;
 
     if (!list) {
       list = document.createElement("div");
       list.id = "signalList";
-      list.textContent = "Preparing analysis...";
     }
 
     panel.append(note, newsList, list);
@@ -87,7 +92,7 @@ const SKR_CONTROLLER = {
 
     const note = document.createElement("p");
     note.textContent =
-      "Upcoming events | 4-hour alerts | Market risk information";
+      "Crypto news | Economic events | Market risk information";
 
     const list = document.createElement("div");
     list.id = "economicNewsList";
@@ -102,16 +107,19 @@ const SKR_CONTROLLER = {
   },
 
   async refreshNews() {
+
     const newsList = document.getElementById("liveNewsList");
 
     if (newsList) {
-      newsList.textContent = "Loading live crypto news...";
+      newsList.textContent = "Loading crypto news...";
 
       try {
         if (typeof SKR_NEWS === "undefined") {
           newsList.textContent = "News module not loaded.";
         } else {
+
           const newsResult = await SKR_NEWS.getNews();
+
           const articles = Array.isArray(newsResult.articles)
             ? newsResult.articles
             : [];
@@ -124,7 +132,9 @@ const SKR_CONTROLLER = {
           } else if (!articles.length) {
             newsList.textContent = "No news available.";
           } else {
+
             if (typeof SKR_EARLY_WARNING !== "undefined") {
+
               const counts = {
                 POSITIVE: 0,
                 NEGATIVE: 0,
@@ -151,32 +161,25 @@ const SKR_CONTROLLER = {
 
               const warningBox = document.createElement("div");
               warningBox.className = "coin";
-              warningBox.style.padding = "12px";
-              warningBox.style.marginBottom = "12px";
 
-              const warningTitle = document.createElement("strong");
-              warningTitle.textContent =
-                "SKR AI NEWS: " + analysis.status;
+              const title = document.createElement("strong");
+              title.textContent = "SKR AI NEWS: " + analysis.status;
 
-              const warningMessage = document.createElement("p");
-              warningMessage.textContent = analysis.message;
+              const message = document.createElement("p");
+              message.textContent = analysis.message || "";
 
-              const newsCount = document.createElement("p");
-              newsCount.textContent =
+              const count = document.createElement("p");
+              count.textContent =
                 "Positive: " + counts.POSITIVE +
                 " | Negative: " + counts.NEGATIVE +
                 " | Neutral: " + counts.NEUTRAL;
 
-              warningBox.append(
-                warningTitle,
-                warningMessage,
-                newsCount
-              );
-
+              warningBox.append(title, message, count);
               newsList.append(warningBox);
             }
 
             articles.forEach(article => {
+
               const row = document.createElement("div");
               row.className = "coin";
               row.style.display = "block";
@@ -190,7 +193,8 @@ const SKR_CONTROLLER = {
 
               const details = document.createElement("p");
               details.textContent =
-                (article.source || "Unknown source") + " | " +
+                (article.source || "Unknown source") +
+                " | " +
                 (article.publishedAt || "Date unavailable") +
                 " | Sentiment: " +
                 (article.sentiment || "NEUTRAL");
@@ -213,9 +217,10 @@ const SKR_CONTROLLER = {
             });
           }
         }
+
       } catch (error) {
         newsList.textContent =
-          "News loading error: " + error.message;
+          "News error: " + error.message;
       }
     }
 
@@ -223,12 +228,13 @@ const SKR_CONTROLLER = {
     if (!list) return;
 
     try {
+
       if (typeof SKR_ECONOMIC_CALENDAR === "undefined") {
         list.textContent = "Economic calendar module not loaded.";
         return;
       }
 
-      list.textContent = "Checking upcoming events...";
+      list.textContent = "Checking economic events...";
 
       const result =
         await SKR_ECONOMIC_CALENDAR.getUpcomingEvents();
@@ -237,20 +243,21 @@ const SKR_CONTROLLER = {
 
       if (result.status !== "READY") {
         list.textContent =
-          "Economic calendar unavailable. Live provider may not be configured.";
+          result.message ||
+          "Economic calendar provider unavailable.";
         return;
       }
 
       if (!Array.isArray(result.events) || !result.events.length) {
-        list.textContent = "No upcoming events available.";
+        list.textContent =
+          "No economic events available. Live provider may not be configured.";
         return;
       }
 
       result.events.forEach(event => {
+
         const row = document.createElement("div");
         row.className = "coin";
-        row.style.display = "block";
-        row.style.padding = "12px 3px";
 
         const title = document.createElement("strong");
         title.textContent = event.title || "Untitled event";
@@ -269,42 +276,33 @@ const SKR_CONTROLLER = {
             ? "Time unavailable"
             : eventTime.toLocaleString());
 
-        const alertText = document.createElement("p");
+        row.append(title, impact, time);
 
         if (!Number.isNaN(eventTime.getTime())) {
+
+          const alertText = document.createElement("p");
+
           const alert =
             SKR_ECONOMIC_CALENDAR.getAlert(event.time);
 
           if (alert.status === "ALERT_WINDOW") {
             alertText.textContent =
-              "4-HOUR ALERT: Important event approaching. " +
-              alert.remainingMinutes + " minutes remaining.";
-            alertText.style.color = "#ffd166";
+              "4-HOUR ALERT: " +
+              alert.remainingMinutes +
+              " minutes remaining.";
           } else {
             const remaining =
               eventTime.getTime() - Date.now();
 
-            const hours = Math.floor(remaining / 3600000);
-            const minutes = Math.floor(
-              (remaining % 3600000) / 60000
-            );
-
             alertText.textContent =
               remaining < 0
                 ? "Event time has passed."
-                : "Countdown: " + hours + "h " +
-                  minutes + "m remaining";
+                : "Upcoming event.";
           }
-        } else {
-          alertText.textContent = "Countdown unavailable.";
+
+          row.append(alertText);
         }
 
-        const forecast = document.createElement("p");
-        forecast.textContent =
-          "Forecast: " + (event.forecast || "--") +
-          " | Previous: " + (event.previous || "--");
-
-        row.append(title, impact, time, alertText, forecast);
         list.append(row);
       });
 
@@ -314,279 +312,371 @@ const SKR_CONTROLLER = {
     }
   },
 
+  // Process symbols in small batches to reduce API pressure.
   async refreshSignals() {
+
     const list = document.getElementById("signalList");
     if (!list) return;
 
-    if (document.getElementById("market")?.value === "futures") {
+    const market =
+      document.getElementById("market")?.value || "spot";
+
+    if (market === "futures") {
       list.textContent =
-        "Futures analysis will be added in a later update.";
+        "Futures scanner is not integrated yet. Spot analysis only.";
       return;
     }
 
-    list.textContent = "Analyzing market...";
+    list.textContent = "Analyzing Spot market...";
 
     try {
-      if (
-        typeof SKR_WATCHLIST === "undefined" ||
-        typeof SKR_CANDLES === "undefined" ||
-        typeof SKR_AI === "undefined" ||
-        typeof SKR_VOLUME_CONFIRMATION === "undefined" ||
-        typeof SKR_INDICATORS === "undefined" ||
-        typeof SKR_RISK === "undefined" ||
-        typeof SKR_VERDICT_ENGINE === "undefined"
-      ) {
-        list.textContent =
-          "Required analysis module is missing. Check script loading.";
-        return;
+
+      const required = [
+        "SKR_WATCHLIST",
+        "SKR_CANDLES",
+        "SKR_AI",
+        "SKR_VOLUME_CONFIRMATION",
+        "SKR_INDICATORS",
+        "SKR_MARKET_STRUCTURE",
+        "SKR_TRADE_SIGNALS",
+        "SKR_RISK"
+      ];
+
+      for (const name of required) {
+        if (typeof window[name] === "undefined") {
+          list.textContent =
+            "Required module missing: " + name;
+          return;
+        }
       }
 
-     await SKR_WATCHLIST.load();
-const symbols = SKR_WATCHLIST.getAll();
+      await SKR_WATCHLIST.load();
+
+      const symbols = SKR_WATCHLIST.getAll();
 
       if (!Array.isArray(symbols) || !symbols.length) {
-        list.textContent = "No coins found in watchlist.";
+        list.textContent = "No coins found.";
         return;
       }
 
       const interval =
         document.getElementById("timeframe")?.value || "15m";
 
-      const results = await Promise.all(
-        symbols.map(async symbol => {
-          try {
-            const result = await SKR_CANDLES.getCandles(
-              symbol, interval, 100
-            );
+      list.textContent =
+        "Analyzing " + symbols.length + " coins...";
 
-            if (
-              result.status !== "READY" ||
-              !Array.isArray(result.candles)
-            ) {
-              return {
+      const results = [];
+
+      // Eight symbols per batch
+      for (let i = 0; i < symbols.length; i += 8) {
+
+        const batch = symbols.slice(i, i + 8);
+
+        const batchResults = await Promise.all(
+          batch.map(async symbol => {
+
+            try {
+
+              const result = await SKR_CANDLES.getCandles(
                 symbol,
-                verdict: "WAIT",
-                status: "DATA ERROR",
-                reason: "Candle data unavailable",
-                warnings: []
+                interval,
+                100
+              );
+
+              if (
+                result.status !== "READY" ||
+                !Array.isArray(result.candles) ||
+                result.candles.length < 30
+              ) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "Candle data unavailable",
+                  status: "DATA ERROR"
+                };
+              }
+
+              const candles = result.candles;
+
+              const lastCandle = candles[candles.length - 1];
+              const currentPrice = Number(lastCandle.close);
+
+              // Main technical analysis
+              const analysis = SKR_AI.analyze(candles, []);
+
+              if (
+                analysis.status !== "ANALYSIS_READY" ||
+                !Number.isFinite(currentPrice) ||
+                currentPrice <= 0
+              ) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "Technical analysis incomplete",
+                  status: "WAIT"
+                };
+              }
+
+              // Indicators
+              const indicators =
+                SKR_INDICATORS.calculate(candles);
+
+              if (
+                !indicators ||
+                indicators.status !== "READY" ||
+                !Number.isFinite(Number(indicators.atr14)) ||
+                Number(indicators.atr14) <= 0
+              ) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "ATR or indicator data unavailable",
+                  status: "WAIT"
+                };
+              }
+
+              // Market structure
+              const structure =
+                SKR_MARKET_STRUCTURE.analyze(candles);
+
+              // Volume
+              const volume =
+                SKR_VOLUME_CONFIRMATION.analyze(candles);
+
+              if (!volume || volume.status !== "READY") {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "Volume data unavailable",
+                  status: "WAIT"
+                };
+              }
+
+              // Risk check
+              const risk =
+                SKR_RISK.detectMarketDanger(candles);
+
+              if (
+                !risk ||
+                risk.status !== "READY" ||
+                risk.danger === true
+              ) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: risk?.reason || "Market risk detected",
+                  status: "RISK WARNING"
+                };
+              }
+
+              // Use EMA direction as the base score.
+              // RSI, MACD and structure are added by trade-signals.js.
+              let emaScore = 0;
+
+              if (analysis.ema7 > analysis.ema25) {
+                emaScore = 2;
+              } else if (analysis.ema7 < analysis.ema25) {
+                emaScore = -2;
+              }
+
+              const technical = {
+                status: "READY",
+                score: emaScore,
+                rsi14: analysis.rsi,
+                price: currentPrice
               };
-            }
 
-            const candles = result.candles;
-            const analysis = SKR_AI.analyze(candles, []);
-            const volume =
-              SKR_VOLUME_CONFIRMATION.analyze(candles);
-            const trend =
-              SKR_INDICATORS.getTrendLayers(candles);
+              // Generate demo trade plan
+              const trade = SKR_TRADE_SIGNALS.generate({
 
-            const rsi = Number(analysis.rsi);
+                technical,
 
-            const technicalConfirmed =
-              ["BUY", "SELL"].includes(analysis.signal) &&
-              trend.ema === analysis.signal &&
-              trend.macd === analysis.signal;
+                volume,
 
-            const dataReady =
-              candles.length >= 50 &&
-              Number.isFinite(rsi) &&
-              volume.status === "READY";
+                openInterest: null,
 
-            const risk =
-              SKR_RISK.detectMarketDanger(candles);
+                sentiment: null,
 
-            const warnings = [];
+                marketStructure: structure,
 
-            if (Number.isFinite(rsi) && rsi >= 75) {
-              warnings.push("HIGH RSI WARNING");
-            }
+                indicators,
 
-            if (
-              volume.status === "READY" &&
-              volume.confirmed === false
-            ) {
-              warnings.push("LOW VOLUME WARNING");
-            }
+                currentPrice,
 
-            const rsiLayer =
-              analysis.signal === "BUY" &&
-              rsi > 50 && rsi < 70
-                ? "BUY"
-                : analysis.signal === "SELL" &&
-                  rsi < 50 && rsi > 30
-                  ? "SELL"
-                  : Number.isFinite(rsi)
-                    ? "NEUTRAL"
-                    : "UNKNOWN";
-
-            const volumeLayer =
-              volume.status === "READY"
-                ? volume.confirmed
-                  ? analysis.signal
-                  : "NEUTRAL"
-                : "UNKNOWN";
-
-            const validLayer = value =>
-              ["BUY", "SELL", "NEUTRAL"].includes(value)
-                ? value
-                : "UNKNOWN";
-
-            const layers = [
-              rsiLayer,
-              validLayer(volumeLayer),
-              validLayer(trend.ema),
-              validLayer(trend.macd),
-              "UNKNOWN",
-              "UNKNOWN",
-              "UNKNOWN",
-              "UNKNOWN"
-            ];
-
-            const danger =
-              risk.status !== "READY" ||
-              risk.danger === true;
-
-            if (danger) {
-              warnings.push("MARKET RISK WARNING");
-            }
-
-            const verdict = SKR_VERDICT_ENGINE.evaluate(
-              layers,
-              danger
-            );
-
-            let earlyWarningStatus = "WAIT";
-
-            if (typeof SKR_EARLY_WARNING !== "undefined") {
-              const earlyWarning = SKR_EARLY_WARNING.analyze({
-                newsSentiment: "NEUTRAL",
-                priceChange: null,
-                volumeConfirmed:
-                  volume.status === "READY"
-                    ? volume.confirmed
-                    : null,
-                technicalConfirmed,
-                dataReady,
-                openInterestConfirmed: false,
-                openInterestRisk: false
+                atr: indicators.atr14
               });
 
-              earlyWarningStatus = earlyWarning.status;
+              if (
+                !trade ||
+                trade.status !== "READY" ||
+                !["LONG", "SHORT"].includes(trade.signal)
+              ) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: trade?.reason ||
+                    "Signal confirmation insufficient",
+                  status: "WAIT",
+                  score: trade?.score ?? "--"
+                };
+              }
+
+              return {
+                symbol,
+                signal: trade.signal,
+                status: "DEMO SIGNAL",
+                score: trade.score,
+                entry: trade.entry,
+                entryZone: trade.entryZone,
+                stopLoss: trade.stopLoss,
+                takeProfit: trade.takeProfit,
+                riskReward: trade.riskReward,
+                rsi: analysis.rsi,
+                atr: trade.atr,
+                structure: trade.marketStructure,
+                reasons: trade.reasons,
+                tradeExecuted: false
+              };
+
+            } catch (error) {
+
+              return {
+                symbol,
+                signal: "WAIT",
+                reason: error.message,
+                status: "ERROR"
+              };
             }
+          })
+        );
 
-            return {
-              symbol,
-              signal: analysis.signal,
-              verdict: verdict.verdict,
-              earlyWarning: earlyWarningStatus,
-              warnings,
-              status: verdict.status,
-              reason: danger
-                ? risk.reason
-                : verdict.reason,
-              rsi,
-              volume: volume.volume,
-              ratio: volume.ratio,
-              ema: trend.ema,
-              macd: trend.macd,
-              risk: danger ? "DANGER" : "NORMAL",
-              buy: verdict.buy,
-              sell: verdict.sell
-            };
+        results.push(...batchResults);
+      }
 
-          } catch (error) {
-            return {
-              symbol,
-              verdict: "WAIT",
-              status: "ERROR",
-              reason: error.message,
-              warnings: []
-            };
-          }
-        })
-      );
-
+      // Display results
       list.replaceChildren();
 
+      const summary = document.createElement("p");
+
+      const longCount =
+        results.filter(x => x.signal === "LONG").length;
+
+      const shortCount =
+        results.filter(x => x.signal === "SHORT").length;
+
+      const waitCount =
+        results.filter(x => x.signal === "WAIT").length;
+
+      summary.textContent =
+        "LONG: " + longCount +
+        " | SHORT: " + shortCount +
+        " | WAIT: " + waitCount +
+        " | Total: " + results.length;
+
+      list.append(summary);
+
       results.forEach(item => {
+
         const row = document.createElement("div");
         row.className = "coin";
         row.style.display = "block";
-        row.style.padding = "12px 3px";
+        row.style.padding = "12px";
+        row.style.marginBottom = "10px";
 
         const heading = document.createElement("strong");
+
         heading.textContent =
-          item.symbol + " | " + (item.verdict || "WAIT");
+          item.symbol + " | " + item.signal;
 
         heading.style.color =
-          item.verdict === "BUY" ? "#00e5a0" :
-          item.verdict === "SELL" ? "#ff657a" :
-          "#ffd166";
-
-        const details = document.createElement("p");
-
-        details.textContent =
-          "RSI: " + (
-            Number.isFinite(item.rsi)
-              ? item.rsi.toFixed(1)
-              : "--"
-          ) +
-          " | Volume: " + (item.volume ?? "--") +
-          " | EMA: " + (item.ema || "--") +
-          " | MACD: " + (item.macd || "--");
-
-        const early = document.createElement("p");
-
-        early.textContent =
-          "SKR AI EARLY WARNING: " +
-          (item.earlyWarning || "WAIT");
-
-        early.style.fontWeight = "bold";
-
-        early.style.color =
-          item.earlyWarning === "RISK_WARNING"
-            ? "#ff657a"
-            : item.earlyWarning === "POSITIVE_CLEARANCE"
-              ? "#00e5a0"
+          item.signal === "LONG"
+            ? "#00e5a0"
+            : item.signal === "SHORT"
+              ? "#ff657a"
               : "#ffd166";
 
-        const warningText = document.createElement("p");
-        const itemWarnings = Array.isArray(item.warnings)
-          ? item.warnings
-          : [];
+        row.append(heading);
 
-        warningText.textContent =
-          itemWarnings.length > 0
-            ? "WARNINGS: " + itemWarnings.join(" | ")
-            : "WARNINGS: None";
+        const status = document.createElement("p");
+        status.textContent =
+          "Status: " + (item.status || "WAIT") +
+          " | Score: " + (item.score ?? "--");
 
-        warningText.style.color =
-          itemWarnings.length > 0
-            ? "#ff657a"
-            : "#00e5a0";
+        row.append(status);
 
-        const safety = document.createElement("p");
+        if (item.signal === "LONG" || item.signal === "SHORT") {
 
-        safety.textContent =
-          "Risk: " + (item.risk || "--") +
-          " | Status: " + (item.status || "--");
+          const entry = document.createElement("p");
+          entry.textContent =
+            "Entry: " + item.entry +
+            " | Zone: " +
+            item.entryZone.low + " - " +
+            item.entryZone.high;
 
-        const reason = document.createElement("p");
-        reason.textContent =
-          "Reason: " + (item.reason || "Analysis incomplete");
+          const stop = document.createElement("p");
+          stop.textContent = "Stop Loss: " + item.stopLoss;
 
-        row.append(
-          heading,
-          details,
-          early,
-          warningText,
-          safety,
-          reason
-        );
+          const targets = document.createElement("p");
+          targets.textContent =
+            "TP1: " + item.takeProfit.tp1 +
+            " | TP2: " + item.takeProfit.tp2 +
+            " | TP3: " + item.takeProfit.tp3;
 
+          const rr = document.createElement("p");
+          rr.textContent =
+            "Risk/Reward: 1:" +
+            item.riskReward.tp1 +
+            " | 1:" +
+            item.riskReward.tp2 +
+            " | 1:" +
+            item.riskReward.tp3;
+
+          const details = document.createElement("p");
+          details.textContent =
+            "RSI: " +
+            (Number.isFinite(item.rsi)
+              ? item.rsi.toFixed(2)
+              : "--") +
+            " | ATR: " + item.atr +
+            " | Structure: " + item.structure;
+
+          const reasons = document.createElement("p");
+          reasons.textContent =
+            "Confirmation: " +
+            (Array.isArray(item.reasons)
+              ? item.reasons.join(" | ")
+              : "Not available");
+
+          row.append(
+            entry,
+            stop,
+            targets,
+            rr,
+            details,
+            reasons
+          );
+
+        } else {
+
+          const reason = document.createElement("p");
+          reason.textContent =
+            "Reason: " + (item.reason || "No confirmed setup");
+
+          row.append(reason);
+        }
+
+        const demo = document.createElement("p");
+        demo.textContent =
+          "DEMO ONLY — No Binance order has been placed.";
+
+        demo.style.color = "#ffd166";
+
+        row.append(demo);
         list.append(row);
       });
 
     } catch (error) {
+
       list.textContent =
         "Signal analysis error: " + error.message;
     }
