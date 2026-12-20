@@ -1,4 +1,4 @@
- 
+  
 // SKR AI TRADING BOT
 // Advanced Demo Trade Signal Engine
 // No real trades are executed.
@@ -17,11 +17,12 @@ const SKR_TRADE_SIGNALS = {
     market = "SPOT"
   }) {
 
-    const wait = reason => ({
-      status: "WAIT",
+    const wait = (reason, extra = {}) => ({
+      status: "READY",
       signal: "WAIT",
       reason,
-      tradeExecuted: false
+      tradeExecuted: false,
+      ...extra
     });
 
     const mode = String(market).toUpperCase();
@@ -53,6 +54,24 @@ const SKR_TRADE_SIGNALS = {
 
     if (!Number.isFinite(atrValue) || atrValue <= 0) {
       return wait("Valid ATR data is required");
+    }
+
+    const buyerPercent = Number(volume.buyerVolumePercent);
+    const sellerPercent = Number(volume.sellerVolumePercent);
+
+    if (
+      !Number.isFinite(buyerPercent) ||
+      !Number.isFinite(sellerPercent) ||
+      buyerPercent < 55 ||
+      volume.confirmed !== true ||
+      volume.pressure !== "BUYERS" ||
+      Math.abs(buyerPercent + sellerPercent - 100) >= 1
+    ) {
+      return wait("BUY blocked: Buyer volume confirmation insufficient", {
+        buyerVolumePercent: Number.isFinite(buyerPercent) ? buyerPercent : null,
+        sellerVolumePercent: Number.isFinite(sellerPercent) ? sellerPercent : null,
+        volumePressure: volume.pressure ?? "UNKNOWN"
+      });
     }
 
     let score = Number(technical.score) || 0;
@@ -99,37 +118,9 @@ const SKR_TRADE_SIGNALS = {
       }
     }
 
-    const buyerPercent = Number(volume.buyerVolumePercent);
-    const sellerPercent = Number(volume.sellerVolumePercent);
-
-    if (
-      Number.isFinite(buyerPercent) &&
-      Number.isFinite(sellerPercent) &&
-      buyerPercent >= 0 &&
-      sellerPercent >= 0 &&
-      Math.abs(buyerPercent + sellerPercent - 100) < 1
-    ) {
-      if (
-        volume.confirmed === true &&
-        volume.pressure === "BUYERS" &&
-        buyerPercent >= 55
-      ) {
-        score += 2;
-        reasons.push(`High volume: Buyers ${buyerPercent}%`);
-      } else if (
-        volume.confirmed === true &&
-        volume.pressure === "SELLERS" &&
-        sellerPercent >= 55
-      ) {
-        score -= 2;
-        reasons.push(`High volume: Sellers ${sellerPercent}%`);
-      } else {
-        reasons.push(
-          `Volume pressure: Buyers ${buyerPercent}%, Sellers ${sellerPercent}%`
-        );
-      }
-    } else {
-      reasons.push("Buyer/Seller volume unavailable");
+    if (volume.confirmed === true && volume.pressure === "BUYERS") {
+      score += 2;
+      reasons.push(`High volume: Buyers ${buyerPercent.toFixed(2)}%`);
     }
 
     if (openInterest?.status === "READY") {
@@ -143,38 +134,47 @@ const SKR_TRADE_SIGNALS = {
       reasons.push("Market sentiment: " + String(sentiment.sentiment));
     }
 
+    // Hard safety rule: bearish structure blocks BUY/LONG.
+    if (structure?.status === "READY" &&
+        structure.structure === "BEARISH_BOS") {
+      return wait("BUY blocked: Bearish market structure detected", {
+        market: mode,
+        score,
+        reasons,
+        buyerVolumePercent: buyerPercent,
+        sellerVolumePercent: sellerPercent,
+        volumePressure: volume.pressure
+      });
+    }
+
     let direction = "WAIT";
 
     if (score >= 3) direction = "LONG";
     else if (score <= -3) direction = "SHORT";
 
+    // Spot does not open short positions.
     if (mode === "SPOT" && direction !== "LONG") {
-      return {
-        status: "READY",
-        signal: "WAIT",
-        market: mode,
-        score,
-        reasons,
-        buyerVolumePercent: Number.isFinite(buyerPercent) ? buyerPercent : null,
-        sellerVolumePercent: Number.isFinite(sellerPercent) ? sellerPercent : null,
-        volumePressure: volume.pressure ?? "UNKNOWN",
-        tradeExecuted: false,
-        reason: direction === "SHORT"
+      return wait(
+        direction === "SHORT"
           ? "Spot market cannot open SHORT positions"
-          : "Signal confirmation is not strong enough"
-      };
+          : "Signal confirmation is not strong enough",
+        {
+          market: mode,
+          score,
+          reasons,
+          buyerVolumePercent: buyerPercent,
+          sellerVolumePercent: sellerPercent,
+          volumePressure: volume.pressure
+        }
+      );
     }
 
     if (direction === "WAIT") {
-      return {
-        status: "READY",
-        signal: "WAIT",
+      return wait("Signal confirmation is not strong enough", {
         market: mode,
         score,
-        reasons,
-        tradeExecuted: false,
-        reason: "Signal confirmation is not strong enough"
-      };
+        reasons
+      });
     }
 
     const signal = mode === "SPOT" ? "BUY" : direction;
@@ -229,9 +229,9 @@ const SKR_TRADE_SIGNALS = {
         tp3: 3
       },
 
-      buyerVolumePercent: Number.isFinite(buyerPercent) ? buyerPercent : null,
-      sellerVolumePercent: Number.isFinite(sellerPercent) ? sellerPercent : null,
-      volumePressure: volume.pressure ?? "UNKNOWN",
+      buyerVolumePercent: buyerPercent,
+      sellerVolumePercent: sellerPercent,
+      volumePressure: volume.pressure,
 
       atr: round(atrValue),
       reasons,
