@@ -443,9 +443,6 @@ if (
   };
 }
 
-const risk =
-  SKR_RISK.detectMarketDanger(candles);
-
               const risk =
                 SKR_RISK.detectMarketDanger(candles);
 
