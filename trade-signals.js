@@ -14,7 +14,7 @@ const SKR_TRADE_SIGNALS = {
     indicators,
     currentPrice,
     atr,
-    market = "FUTURES"
+    market = "SPOT"
   }) {
 
     const wait = reason => ({
@@ -30,7 +30,6 @@ const SKR_TRADE_SIGNALS = {
       return wait("Invalid market type");
     }
 
-    // Required data validation
     if (
       !technical ||
       technical.status !== "READY" ||
@@ -41,20 +40,16 @@ const SKR_TRADE_SIGNALS = {
     }
 
     const price = Number(
-      currentPrice ??
-      technical.price ??
-      indicators?.price
+      currentPrice ?? technical.price ?? indicators?.price
+    );
+
+    const atrValue = Number(
+      atr ?? technical.atr14 ?? indicators?.atr14
     );
 
     if (!Number.isFinite(price) || price <= 0) {
       return wait("Valid current price is required");
     }
-
-    const atrValue = Number(
-      atr ??
-      technical.atr14 ??
-      indicators?.atr14
-    );
 
     if (!Number.isFinite(atrValue) || atrValue <= 0) {
       return wait("Valid ATR data is required");
@@ -63,10 +58,7 @@ const SKR_TRADE_SIGNALS = {
     let score = Number(technical.score) || 0;
     const reasons = [];
 
-    // RSI confirmation
-    const rsi = Number(
-      technical.rsi14 ?? technical.rsi
-    );
+    const rsi = Number(technical.rsi14 ?? technical.rsi);
 
     if (Number.isFinite(rsi)) {
       if (rsi > 50 && rsi < 70) {
@@ -77,29 +69,15 @@ const SKR_TRADE_SIGNALS = {
         reasons.push("RSI bearish");
       }
 
-      if (rsi >= 70) {
-        reasons.push("RSI overbought caution");
-      }
-
-      if (rsi <= 30) {
-        reasons.push("RSI oversold caution");
-      }
+      if (rsi >= 70) reasons.push("RSI overbought caution");
+      if (rsi <= 30) reasons.push("RSI oversold caution");
     }
 
-    // MACD: supports both property formats
-    const macd = indicators?.macd ??
-      technical.macd;
-
-    const macdLine = Number(
-      macd?.macdLine ?? macd?.macd
-    );
-
+    const macd = indicators?.macd ?? technical.macd;
+    const macdLine = Number(macd?.macdLine ?? macd?.macd);
     const signalLine = Number(macd?.signalLine);
 
-    if (
-      Number.isFinite(macdLine) &&
-      Number.isFinite(signalLine)
-    ) {
+    if (Number.isFinite(macdLine) && Number.isFinite(signalLine)) {
       if (macdLine > signalLine) {
         score += 1;
         reasons.push("MACD bullish");
@@ -109,10 +87,7 @@ const SKR_TRADE_SIGNALS = {
       }
     }
 
-    // Market structure
-    const structure =
-      marketStructure ??
-      technical.marketStructure;
+    const structure = marketStructure ?? technical.marketStructure;
 
     if (structure?.status === "READY") {
       if (structure.structure === "BULLISH_BOS") {
@@ -124,7 +99,6 @@ const SKR_TRADE_SIGNALS = {
       }
     }
 
-    // Buyer / Seller volume pressure
     const buyerPercent = Number(volume.buyerVolumePercent);
     const sellerPercent = Number(volume.sellerVolumePercent);
 
@@ -141,18 +115,14 @@ const SKR_TRADE_SIGNALS = {
         buyerPercent >= 55
       ) {
         score += 2;
-        reasons.push(
-          `High volume: Buyers ${buyerPercent}%`
-        );
+        reasons.push(`High volume: Buyers ${buyerPercent}%`);
       } else if (
         volume.confirmed === true &&
         volume.pressure === "SELLERS" &&
         sellerPercent >= 55
       ) {
         score -= 2;
-        reasons.push(
-          `High volume: Sellers ${sellerPercent}%`
-        );
+        reasons.push(`High volume: Sellers ${sellerPercent}%`);
       } else {
         reasons.push(
           `Volume pressure: Buyers ${buyerPercent}%, Sellers ${sellerPercent}%`
@@ -162,51 +132,44 @@ const SKR_TRADE_SIGNALS = {
       reasons.push("Buyer/Seller volume unavailable");
     }
 
-    // Open Interest context
     if (openInterest?.status === "READY") {
-      reasons.push(
-        "Open Interest: " + String(openInterest.trend)
-      );
+      reasons.push("Open Interest: " + String(openInterest.trend));
     }
 
-    // Market sentiment
     if (sentiment?.status === "READY") {
-      if (sentiment.sentiment === "BULLISH") {
-        score += 1;
-      } else if (sentiment.sentiment === "BEARISH") {
-        score -= 1;
-      }
+      if (sentiment.sentiment === "BULLISH") score += 1;
+      else if (sentiment.sentiment === "BEARISH") score -= 1;
 
-      reasons.push(
-        "Market sentiment: " + String(sentiment.sentiment)
-      );
+      reasons.push("Market sentiment: " + String(sentiment.sentiment));
     }
 
-    // Determine signal
-    let signal = "WAIT";
+    let direction = "WAIT";
 
-    if (score >= 3) {
-      signal = "LONG";
-    } else if (score <= -3) {
-      signal = "SHORT";
-    }
+    if (score >= 3) direction = "LONG";
+    else if (score <= -3) direction = "SHORT";
 
-    // Spot does not support opening SHORT positions
-    if (mode === "SPOT" && signal === "SHORT") {
+    if (mode === "SPOT" && direction !== "LONG") {
       return {
         status: "READY",
         signal: "WAIT",
+        market: mode,
         score,
         reasons,
+        buyerVolumePercent: Number.isFinite(buyerPercent) ? buyerPercent : null,
+        sellerVolumePercent: Number.isFinite(sellerPercent) ? sellerPercent : null,
+        volumePressure: volume.pressure ?? "UNKNOWN",
         tradeExecuted: false,
-        reason: "Spot market cannot open SHORT positions"
+        reason: direction === "SHORT"
+          ? "Spot market cannot open SHORT positions"
+          : "Signal confirmation is not strong enough"
       };
     }
 
-    if (signal === "WAIT") {
+    if (direction === "WAIT") {
       return {
         status: "READY",
         signal: "WAIT",
+        market: mode,
         score,
         reasons,
         tradeExecuted: false,
@@ -214,11 +177,10 @@ const SKR_TRADE_SIGNALS = {
       };
     }
 
-    // Entry Zone
+    const signal = mode === "SPOT" ? "BUY" : direction;
+
     const entry = price;
     const zoneDistance = atrValue * 0.15;
-
-    // Stop Loss and Targets
     const riskDistance = atrValue * 1.5;
 
     let stopLoss;
@@ -226,7 +188,7 @@ const SKR_TRADE_SIGNALS = {
     let tp2;
     let tp3;
 
-    if (signal === "LONG") {
+    if (direction === "LONG") {
       stopLoss = entry - riskDistance;
       tp1 = entry + riskDistance;
       tp2 = entry + riskDistance * 2;
@@ -238,8 +200,7 @@ const SKR_TRADE_SIGNALS = {
       tp3 = entry - riskDistance * 3;
     }
 
-    const round = value =>
-      Number(value.toFixed(8));
+    const round = value => Number(value.toFixed(8));
 
     return {
       status: "READY",
@@ -268,19 +229,12 @@ const SKR_TRADE_SIGNALS = {
         tp3: 3
       },
 
-      buyerVolumePercent: Number.isFinite(buyerPercent)
-        ? buyerPercent
-        : null,
-
-      sellerVolumePercent: Number.isFinite(sellerPercent)
-        ? sellerPercent
-        : null,
-
+      buyerVolumePercent: Number.isFinite(buyerPercent) ? buyerPercent : null,
+      sellerVolumePercent: Number.isFinite(sellerPercent) ? sellerPercent : null,
       volumePressure: volume.pressure ?? "UNKNOWN",
 
       atr: round(atrValue),
       reasons,
-
       marketStructure: structure?.structure ?? "UNKNOWN",
 
       tradeExecuted: false,
