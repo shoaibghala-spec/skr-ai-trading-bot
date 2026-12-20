@@ -1,7 +1,6 @@
-  
  // SKR AI TRADING BOT
- // Integrated Demo Trading Controller
- // No real orders are executed.
+// Integrated Demo Trading Controller
+// No real orders are executed.
 
 const SKR_CONTROLLER = {
 
@@ -331,23 +330,20 @@ const SKR_CONTROLLER = {
 
     try {
 
-      const required = [
-        "SKR_WATCHLIST",
-        "SKR_CANDLES",
-        "SKR_AI",
-        "SKR_VOLUME_CONFIRMATION",
-        "SKR_INDICATORS",
-        "SKR_MARKET_STRUCTURE",
-        "SKR_TRADE_SIGNALS",
-        "SKR_RISK"
-      ];
-
-      for (const name of required) {
-        if (typeof window[name] === "undefined") {
-          list.textContent =
-            "Required module missing: " + name;
-          return;
-        }
+      // Correct module checks: use direct identifiers, not window[name].
+      if (
+        typeof SKR_WATCHLIST === "undefined" ||
+        typeof SKR_CANDLES === "undefined" ||
+        typeof SKR_AI === "undefined" ||
+        typeof SKR_VOLUME_CONFIRMATION === "undefined" ||
+        typeof SKR_INDICATORS === "undefined" ||
+        typeof SKR_MARKET_STRUCTURE === "undefined" ||
+        typeof SKR_TRADE_SIGNALS === "undefined" ||
+        typeof SKR_RISK === "undefined"
+      ) {
+        list.textContent =
+          "One or more required modules are not loaded.";
+        return;
       }
 
       await SKR_WATCHLIST.load();
