@@ -1,6 +1,7 @@
+ 
  // SKR AI TRADING BOT
 // Integrated Demo Trading Controller
-// No real orders are executed.
+// No real Binance orders are executed.
 
 const SKR_CONTROLLER = {
 
@@ -37,7 +38,6 @@ const SKR_CONTROLLER = {
     if (document.getElementById("signalPanel")) return;
 
     const existingList = document.getElementById("signalList");
-
     const panel = existingList?.closest(".panel") ||
       document.createElement("div");
 
@@ -106,7 +106,6 @@ const SKR_CONTROLLER = {
   },
 
   async refreshNews() {
-
     const newsList = document.getElementById("liveNewsList");
 
     if (newsList) {
@@ -116,7 +115,6 @@ const SKR_CONTROLLER = {
         if (typeof SKR_NEWS === "undefined") {
           newsList.textContent = "News module not loaded.";
         } else {
-
           const newsResult = await SKR_NEWS.getNews();
 
           const articles = Array.isArray(newsResult.articles)
@@ -131,9 +129,7 @@ const SKR_CONTROLLER = {
           } else if (!articles.length) {
             newsList.textContent = "No news available.";
           } else {
-
             if (typeof SKR_EARLY_WARNING !== "undefined") {
-
               const counts = {
                 POSITIVE: 0,
                 NEGATIVE: 0,
@@ -178,7 +174,6 @@ const SKR_CONTROLLER = {
             }
 
             articles.forEach(article => {
-
               const row = document.createElement("div");
               row.className = "coin";
               row.style.display = "block";
@@ -200,10 +195,7 @@ const SKR_CONTROLLER = {
 
               row.append(title, summary, details);
 
-              if (
-                article.url &&
-                article.url.startsWith("https://")
-              ) {
+              if (article.url && article.url.startsWith("https://")) {
                 const link = document.createElement("a");
                 link.href = article.url;
                 link.target = "_blank";
@@ -216,10 +208,8 @@ const SKR_CONTROLLER = {
             });
           }
         }
-
       } catch (error) {
-        newsList.textContent =
-          "News error: " + error.message;
+        newsList.textContent = "News error: " + error.message;
       }
     }
 
@@ -227,7 +217,6 @@ const SKR_CONTROLLER = {
     if (!list) return;
 
     try {
-
       if (typeof SKR_ECONOMIC_CALENDAR === "undefined") {
         list.textContent = "Economic calendar module not loaded.";
         return;
@@ -242,8 +231,7 @@ const SKR_CONTROLLER = {
 
       if (result.status !== "READY") {
         list.textContent =
-          result.message ||
-          "Economic calendar provider unavailable.";
+          result.message || "Economic calendar provider unavailable.";
         return;
       }
 
@@ -254,7 +242,6 @@ const SKR_CONTROLLER = {
       }
 
       result.events.forEach(event => {
-
         const row = document.createElement("div");
         row.className = "coin";
 
@@ -278,11 +265,8 @@ const SKR_CONTROLLER = {
         row.append(title, impact, time);
 
         if (!Number.isNaN(eventTime.getTime())) {
-
           const alertText = document.createElement("p");
-
-          const alert =
-            SKR_ECONOMIC_CALENDAR.getAlert(event.time);
+          const alert = SKR_ECONOMIC_CALENDAR.getAlert(event.time);
 
           if (alert.status === "ALERT_WINDOW") {
             alertText.textContent =
@@ -290,11 +274,8 @@ const SKR_CONTROLLER = {
               alert.remainingMinutes +
               " minutes remaining.";
           } else {
-            const remaining =
-              eventTime.getTime() - Date.now();
-
             alertText.textContent =
-              remaining < 0
+              eventTime.getTime() < Date.now()
                 ? "Event time has passed."
                 : "Upcoming event.";
           }
@@ -304,33 +285,29 @@ const SKR_CONTROLLER = {
 
         list.append(row);
       });
-
     } catch (error) {
       list.textContent =
         "Economic calendar error: " + error.message;
     }
   },
 
-  // Process symbols in small batches to reduce API pressure.
   async refreshSignals() {
-
     const list = document.getElementById("signalList");
     if (!list) return;
 
     const market =
       document.getElementById("market")?.value || "spot";
 
+    // Futures requires its own integrated candle and contract scanner.
     if (market === "futures") {
       list.textContent =
-        "Futures scanner is not integrated yet. Spot analysis only.";
+        "Futures analysis is not integrated yet. Please use Spot Demo mode.";
       return;
     }
 
     list.textContent = "Analyzing Spot market...";
 
     try {
-
-      // Correct module checks: use direct identifiers, not window[name].
       if (
         typeof SKR_WATCHLIST === "undefined" ||
         typeof SKR_CANDLES === "undefined" ||
@@ -363,16 +340,12 @@ const SKR_CONTROLLER = {
 
       const results = [];
 
-      // Eight symbols per batch
       for (let i = 0; i < symbols.length; i += 8) {
-
         const batch = symbols.slice(i, i + 8);
 
         const batchResults = await Promise.all(
           batch.map(async symbol => {
-
             try {
-
               const result = await SKR_CANDLES.getCandles(
                 symbol,
                 interval,
@@ -382,22 +355,31 @@ const SKR_CONTROLLER = {
               if (
                 result.status !== "READY" ||
                 !Array.isArray(result.candles) ||
-                result.candles.length < 30
+                result.candles.length < 31
               ) {
                 return {
                   symbol,
                   signal: "WAIT",
-                  reason: "Candle data unavailable",
+                  reason: "Insufficient candle data",
                   status: "DATA ERROR"
                 };
               }
 
-              const candles = result.candles;
+              // Exclude the latest potentially incomplete candle.
+              const candles = result.candles.slice(0, -1);
+
+              if (candles.length < 30) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "Insufficient completed candles",
+                  status: "DATA ERROR"
+                };
+              }
 
               const lastCandle = candles[candles.length - 1];
               const currentPrice = Number(lastCandle.close);
 
-              // Main technical analysis
               const analysis = SKR_AI.analyze(candles, []);
 
               if (
@@ -413,7 +395,6 @@ const SKR_CONTROLLER = {
                 };
               }
 
-              // Indicators
               const indicators =
                 SKR_INDICATORS.calculate(candles);
 
@@ -431,11 +412,9 @@ const SKR_CONTROLLER = {
                 };
               }
 
-              // Market structure
               const structure =
                 SKR_MARKET_STRUCTURE.analyze(candles);
 
-              // Volume
               const volume =
                 SKR_VOLUME_CONFIRMATION.analyze(candles);
 
@@ -448,7 +427,6 @@ const SKR_CONTROLLER = {
                 };
               }
 
-              // Risk check
               const risk =
                 SKR_RISK.detectMarketDanger(candles);
 
@@ -465,8 +443,6 @@ const SKR_CONTROLLER = {
                 };
               }
 
-              // Use EMA direction as the base score.
-              // RSI, MACD and structure are added by trade-signals.js.
               let emaScore = 0;
 
               if (analysis.ema7 > analysis.ema25) {
@@ -482,36 +458,27 @@ const SKR_CONTROLLER = {
                 price: currentPrice
               };
 
-              // Generate demo trade plan
               const trade = SKR_TRADE_SIGNALS.generate({
-
                 technical,
-
                 volume,
-
                 openInterest: null,
-
                 sentiment: null,
-
                 marketStructure: structure,
-
                 indicators,
-
                 currentPrice,
-
-                atr: indicators.atr14
+                atr: indicators.atr14,
+                market: "SPOT"
               });
 
               if (
                 !trade ||
                 trade.status !== "READY" ||
-                !["LONG", "SHORT"].includes(trade.signal)
+                !["BUY", "WAIT"].includes(trade.signal)
               ) {
                 return {
                   symbol,
                   signal: "WAIT",
-                  reason: trade?.reason ||
-                    "Signal confirmation insufficient",
+                  reason: trade?.reason || "Signal confirmation insufficient",
                   status: "WAIT",
                   score: trade?.score ?? "--"
                 };
@@ -522,6 +489,7 @@ const SKR_CONTROLLER = {
                 signal: trade.signal,
                 status: "DEMO SIGNAL",
                 score: trade.score,
+                reason: trade.reason,
                 entry: trade.entry,
                 entryZone: trade.entryZone,
                 stopLoss: trade.stopLoss,
@@ -531,11 +499,13 @@ const SKR_CONTROLLER = {
                 atr: trade.atr,
                 structure: trade.marketStructure,
                 reasons: trade.reasons,
+                buyerVolumePercent: trade.buyerVolumePercent,
+                sellerVolumePercent: trade.sellerVolumePercent,
+                volumePressure: trade.volumePressure,
                 tradeExecuted: false
               };
 
             } catch (error) {
-
               return {
                 symbol,
                 signal: "WAIT",
@@ -549,30 +519,24 @@ const SKR_CONTROLLER = {
         results.push(...batchResults);
       }
 
-      // Display results
       list.replaceChildren();
 
       const summary = document.createElement("p");
 
-      const longCount =
-        results.filter(x => x.signal === "LONG").length;
-
-      const shortCount =
-        results.filter(x => x.signal === "SHORT").length;
+      const buyCount =
+        results.filter(x => x.signal === "BUY").length;
 
       const waitCount =
         results.filter(x => x.signal === "WAIT").length;
 
       summary.textContent =
-        "LONG: " + longCount +
-        " | SHORT: " + shortCount +
+        "BUY: " + buyCount +
         " | WAIT: " + waitCount +
         " | Total: " + results.length;
 
       list.append(summary);
 
       results.forEach(item => {
-
         const row = document.createElement("div");
         row.className = "coin";
         row.style.display = "block";
@@ -580,16 +544,10 @@ const SKR_CONTROLLER = {
         row.style.marginBottom = "10px";
 
         const heading = document.createElement("strong");
-
-        heading.textContent =
-          item.symbol + " | " + item.signal;
+        heading.textContent = item.symbol + " | " + item.signal;
 
         heading.style.color =
-          item.signal === "LONG"
-            ? "#00e5a0"
-            : item.signal === "SHORT"
-              ? "#ff657a"
-              : "#ffd166";
+          item.signal === "BUY" ? "#00e5a0" : "#ffd166";
 
         row.append(heading);
 
@@ -600,8 +558,7 @@ const SKR_CONTROLLER = {
 
         row.append(status);
 
-        if (item.signal === "LONG" || item.signal === "SHORT") {
-
+        if (item.signal === "BUY") {
           const entry = document.createElement("p");
           entry.textContent =
             "Entry: " + item.entry +
@@ -630,11 +587,18 @@ const SKR_CONTROLLER = {
           const details = document.createElement("p");
           details.textContent =
             "RSI: " +
-            (Number.isFinite(item.rsi)
-              ? item.rsi.toFixed(2)
-              : "--") +
+            (Number.isFinite(item.rsi) ? item.rsi.toFixed(2) : "--") +
             " | ATR: " + item.atr +
             " | Structure: " + item.structure;
+
+          const volumeDetails = document.createElement("p");
+          volumeDetails.textContent =
+            "Buyer Volume: " +
+            (item.buyerVolumePercent ?? "--") +
+            "% | Seller Volume: " +
+            (item.sellerVolumePercent ?? "--") +
+            "% | Pressure: " +
+            (item.volumePressure || "UNKNOWN");
 
           const reasons = document.createElement("p");
           reasons.textContent =
@@ -649,11 +613,10 @@ const SKR_CONTROLLER = {
             targets,
             rr,
             details,
+            volumeDetails,
             reasons
           );
-
         } else {
-
           const reason = document.createElement("p");
           reason.textContent =
             "Reason: " + (item.reason || "No confirmed setup");
@@ -664,7 +627,6 @@ const SKR_CONTROLLER = {
         const demo = document.createElement("p");
         demo.textContent =
           "DEMO ONLY — No Binance order has been placed.";
-
         demo.style.color = "#ffd166";
 
         row.append(demo);
@@ -672,7 +634,6 @@ const SKR_CONTROLLER = {
       });
 
     } catch (error) {
-
       list.textContent =
         "Signal analysis error: " + error.message;
     }
