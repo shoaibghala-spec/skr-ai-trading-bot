@@ -1,5 +1,5 @@
-
-const CACHE_NAME = "skr-ai-bot-v2";
+ 
+const CACHE_NAME = "skr-ai-bot-v3";
 
 const FILES_TO_CACHE = [
   "./",
@@ -27,7 +27,7 @@ const FILES_TO_CACHE = [
   "./risk-calculator.js",
   "./alerts.js",
   "./settings.js",
-  "./portfolio.js" , 
+  "./portfolio.js",
   "./performance.js",
   "./dashboard.js",
   "./notifications.js",
