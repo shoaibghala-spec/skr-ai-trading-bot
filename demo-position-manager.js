@@ -1,4 +1,4 @@
-
+ 
 const SKR_DEMO_POSITION_MANAGER = {
 
   positions: [],
@@ -7,11 +7,30 @@ const SKR_DEMO_POSITION_MANAGER = {
     if (
       !signal ||
       signal.signal !== "BUY" ||
+      !signal.symbol ||
       !Number.isFinite(Number(signal.entry)) ||
       !Number.isFinite(Number(signal.stopLoss)) ||
       !signal.takeProfit
     ) {
       return { status: "ERROR", message: "Invalid BUY signal" };
+    }
+
+    const entry = Number(signal.entry);
+    const stopLoss = Number(signal.stopLoss);
+    const tp1 = Number(signal.takeProfit.tp1);
+    const tp2 = Number(signal.takeProfit.tp2);
+    const tp3 = Number(signal.takeProfit.tp3);
+    const quantity = Number(signal.quantity ?? 1);
+
+    if (
+      ![stopLoss, tp1, tp2, tp3, quantity].every(Number.isFinite) ||
+      quantity <= 0 ||
+      stopLoss >= entry ||
+      tp1 <= entry ||
+      tp2 <= tp1 ||
+      tp3 <= tp2
+    ) {
+      return { status: "ERROR", message: "Invalid trade levels" };
     }
 
     if (this.positions.some(p =>
@@ -23,18 +42,25 @@ const SKR_DEMO_POSITION_MANAGER = {
     const position = {
       id: Date.now(),
       symbol: signal.symbol,
-      entry: Number(signal.entry),
-      stopLoss: Number(signal.stopLoss),
-      tp1: Number(signal.takeProfit.tp1),
-      tp2: Number(signal.takeProfit.tp2),
-      tp3: Number(signal.takeProfit.tp3),
-      initialQuantity: 1,
-      remainingQuantity: 1,
-      highestRSI: null,
-      rsiAbove70: false,
+      entry,
+      stopLoss,
+      tp1,
+      tp2,
+      tp3,
+
+      initialQuantity: quantity,
+      remainingQuantity: quantity,
+
+      realizedDemoPnL: 0,
+      partialExits: [],
+
       tp1Hit: false,
       tp2Hit: false,
       tp3Hit: false,
+
+      rsiAbove70: false,
+      trailingActive: false,
+
       status: "OPEN",
       exitReason: null,
       openedAt: Date.now()
@@ -45,9 +71,29 @@ const SKR_DEMO_POSITION_MANAGER = {
     return { status: "OPEN", position };
   },
 
-  update(symbol, price, rsi, ema7, ema25, structure) {
-    const results = [];
+  takePartial(position, fraction, price, reason) {
+    const quantity = Math.min(
+      position.initialQuantity * fraction,
+      position.remainingQuantity
+    );
 
+    if (quantity <= 0) return;
+
+    const pnl = (price - position.entry) * quantity;
+
+    position.remainingQuantity -= quantity;
+    position.realizedDemoPnL += pnl;
+
+    position.partialExits.push({
+      reason,
+      price,
+      quantity,
+      pnl,
+      time: Date.now()
+    });
+  },
+
+  update(symbol, price, rsi, ema7, ema25, structure, atr) {
     const p = this.positions.find(item =>
       item.symbol === symbol && item.status === "OPEN"
     );
@@ -60,6 +106,7 @@ const SKR_DEMO_POSITION_MANAGER = {
     rsi = Number(rsi);
     ema7 = Number(ema7);
     ema25 = Number(ema25);
+    atr = Number(atr);
 
     if (
       !Number.isFinite(price) || price <= 0 ||
@@ -70,9 +117,13 @@ const SKR_DEMO_POSITION_MANAGER = {
       return { status: "INVALID_MARKET_DATA" };
     }
 
-    if (rsi > 70) p.rsiAbove70 = true;
+    const updates = [];
 
-    // Stop Loss
+    if (rsi > 70) {
+      p.rsiAbove70 = true;
+    }
+
+    // Check existing Stop Loss first
     if (price <= p.stopLoss) {
       return this.close(p, price, "STOP_LOSS");
     }
@@ -80,31 +131,56 @@ const SKR_DEMO_POSITION_MANAGER = {
     // TP1: close 40%, move SL to Entry
     if (!p.tp1Hit && price >= p.tp1) {
       p.tp1Hit = true;
-      p.remainingQuantity -= 0.4;
+
+      this.takePartial(p, 0.40, p.tp1, "TP1");
+
       p.stopLoss = Math.max(p.stopLoss, p.entry);
-      results.push("TP1: 40% closed, SL moved to Entry");
+
+      updates.push("TP1: 40% closed, SL moved to Entry");
     }
 
     // TP2: close 30%, move SL to TP1
     if (p.tp1Hit && !p.tp2Hit && price >= p.tp2) {
       p.tp2Hit = true;
-      p.remainingQuantity -= 0.3;
+
+      this.takePartial(p, 0.30, p.tp2, "TP2");
+
       p.stopLoss = Math.max(p.stopLoss, p.tp1);
-      results.push("TP2: 30% closed, SL moved to TP1");
+
+      updates.push("TP2: 30% closed, SL moved to TP1");
     }
 
-    // TP3: close 20%, move SL to TP2
+    // TP3: close 20%, activate trailing stop for remaining 10%
     if (p.tp2Hit && !p.tp3Hit && price >= p.tp3) {
       p.tp3Hit = true;
-      p.remainingQuantity -= 0.2;
+
+      this.takePartial(p, 0.20, p.tp3, "TP3");
+
       p.stopLoss = Math.max(p.stopLoss, p.tp2);
-      results.push("TP3: 20% closed, SL moved to TP2");
+      p.trailingActive = true;
+
+      updates.push("TP3: 20% closed, trailing stop activated");
     }
 
-    // RSI reversal + bearish trend confirmation
+    // Trailing Stop for remaining quantity
+    if (
+      p.trailingActive &&
+      Number.isFinite(atr) &&
+      atr > 0
+    ) {
+      const trailingStop = price - (1.5 * atr);
+
+      p.stopLoss = Math.max(
+        p.stopLoss,
+        trailingStop
+      );
+    }
+
+    // RSI reversal with bearish confirmation
     const bearishTrend =
       ema7 < ema25 ||
-      structure === "BEARISH_BOS";
+      structure === "BEARISH_BOS" ||
+      structure?.structure === "BEARISH_BOS";
 
     if (
       p.rsiAbove70 &&
@@ -114,28 +190,33 @@ const SKR_DEMO_POSITION_MANAGER = {
       return this.close(p, price, "RSI_REVERSAL");
     }
 
-    if (p.remainingQuantity <= 0.000001) {
-      return this.close(p, price, "TARGETS_COMPLETED");
-    }
-
     return {
       status: "OPEN",
       position: p,
-      updates: results
+      updates
     };
   },
 
   close(position, price, reason) {
+    const remainingPnL =
+      (Number(price) - position.entry) *
+      position.remainingQuantity;
+
+    position.realizedDemoPnL += remainingPnL;
+
+    position.partialExits.push({
+      reason,
+      price: Number(price),
+      quantity: position.remainingQuantity,
+      pnl: remainingPnL,
+      time: Date.now()
+    });
+
+    position.remainingQuantity = 0;
     position.status = "CLOSED";
     position.exitPrice = Number(price);
     position.exitReason = reason;
     position.closedAt = Date.now();
-
-    position.realizedDemoPnL =
-      (position.exitPrice - position.entry) *
-      position.remainingQuantity;
-
-    position.remainingQuantity = 0;
 
     return {
       status: "CLOSED",
@@ -145,5 +226,9 @@ const SKR_DEMO_POSITION_MANAGER = {
 
   getOpenPositions() {
     return this.positions.filter(p => p.status === "OPEN");
+  },
+
+  getClosedPositions() {
+    return this.positions.filter(p => p.status === "CLOSED");
   }
 };
