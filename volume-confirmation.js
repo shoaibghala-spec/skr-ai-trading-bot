@@ -1,7 +1,7 @@
-
+ 
 // SKR AI TRADING BOT
 // Volume Confirmation Module
-// Confirms signal strength using candle volume.
+// Total volume + Buyer/Seller pressure analysis.
 
 const SKR_VOLUME_CONFIRMATION = {
 
@@ -11,37 +11,78 @@ const SKR_VOLUME_CONFIRMATION = {
         status: "INSUFFICIENT_DATA",
         volume: "UNKNOWN",
         ratio: 0,
+        buyerVolumePercent: null,
+        sellerVolumePercent: null,
+        pressure: "UNKNOWN",
         confirmed: false
       };
     }
 
-    const getVolume = candle => {
+    const getData = candle => {
       if (Array.isArray(candle)) {
-        return Number(candle[5]);
+        return {
+          volume: Number(candle[5]),
+          takerBuy: Number(candle[9])
+        };
       }
-      return Number(candle.volume);
+
+      return {
+        volume: Number(candle.volume),
+        takerBuy: Number(candle.takerBuyBaseVolume)
+      };
     };
 
-    const volumes = candles
-      .map(getVolume)
-      .filter(v => Number.isFinite(v) && v > 0);
+    const data = candles.map(getData);
 
-    if (volumes.length < 21) {
+    const valid = data.every(item =>
+      Number.isFinite(item.volume) &&
+      item.volume > 0 &&
+      Number.isFinite(item.takerBuy) &&
+      item.takerBuy >= 0 &&
+      item.takerBuy <= item.volume
+    );
+
+    if (!valid) {
       return {
         status: "INVALID_DATA",
         volume: "UNKNOWN",
         ratio: 0,
+        buyerVolumePercent: null,
+        sellerVolumePercent: null,
+        pressure: "UNKNOWN",
         confirmed: false
       };
     }
 
-    const current = volumes[volumes.length - 1];
-    const previous = volumes.slice(-21, -1);
+    const current = data[data.length - 1];
+    const previous = data.slice(-21, -1);
 
     const average =
-      previous.reduce((sum, v) => sum + v, 0) / previous.length;
+      previous.reduce((sum, item) => sum + item.volume, 0) /
+      previous.length;
 
-    const ratio = current / average;
+    if (average <= 0) {
+      return {
+        status: "INVALID_DATA",
+        volume: "UNKNOWN",
+        ratio: 0,
+        buyerVolumePercent: null,
+        sellerVolumePercent: null,
+        pressure: "UNKNOWN",
+        confirmed: false
+      };
+    }
+
+    const ratio = current.volume / average;
+
+    const buyerVolume = current.takerBuy;
+    const sellerVolume = current.volume - buyerVolume;
+
+    const buyerPercent =
+      (buyerVolume / current.volume) * 100;
+
+    const sellerPercent =
+      (sellerVolume / current.volume) * 100;
 
     let volume = "NORMAL";
 
@@ -53,11 +94,35 @@ const SKR_VOLUME_CONFIRMATION = {
       volume = "LOW";
     }
 
+    let pressure = "BALANCED";
+
+    if (buyerPercent >= 55) {
+      pressure = "BUYERS";
+    } else if (sellerPercent >= 55) {
+      pressure = "SELLERS";
+    }
+
     return {
       status: "READY",
+
       volume,
       ratio: Number(ratio.toFixed(2)),
-      confirmed: ratio >= 1.5
+
+      buyerVolume,
+      sellerVolume,
+
+      buyerVolumePercent: Number(buyerPercent.toFixed(2)),
+      sellerVolumePercent: Number(sellerPercent.toFixed(2)),
+
+      pressure,
+
+      confirmed: ratio >= 1.5,
+
+      buyerConfirmed:
+        ratio >= 1.5 && pressure === "BUYERS",
+
+      sellerConfirmed:
+        ratio >= 1.5 && pressure === "SELLERS"
     };
   }
 
