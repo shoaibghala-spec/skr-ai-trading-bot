@@ -418,14 +418,33 @@ const SKR_CONTROLLER = {
               const volume =
                 SKR_VOLUME_CONFIRMATION.analyze(candles);
 
-              if (!volume || volume.status !== "READY") {
-                return {
-                  symbol,
-                  signal: "WAIT",
-                  reason: "Volume data unavailable",
-                  status: "WAIT"
-                };
-              }
+            if (!volume || volume.status !== "READY") {
+  return {
+    symbol,
+    signal: "WAIT",
+    reason: "Volume data unavailable",
+    status: "WAIT"
+  };
+}
+
+const buyerPercent = Number(volume.buyerVolumePercent);
+
+if (
+  volume.confirmed !== true ||
+  volume.pressure !== "BUYERS" ||
+  !Number.isFinite(buyerPercent) ||
+  buyerPercent < 55
+) {
+  return {
+    symbol,
+    signal: "WAIT",
+    reason: "BUY blocked: Buyer volume confirmation is insufficient",
+    status: "WAIT"
+  };
+}
+
+const risk =
+  SKR_RISK.detectMarketDanger(candles);
 
               const risk =
                 SKR_RISK.detectMarketDanger(candles);
