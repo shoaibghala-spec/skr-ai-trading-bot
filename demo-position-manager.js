@@ -1,4 +1,8 @@
  
+// SKR AI TRADING BOT
+// Demo Position Manager
+// DEMO ONLY - No real Binance orders.
+
 const SKR_DEMO_POSITION_MANAGER = {
 
   positions: [],
@@ -44,7 +48,7 @@ const SKR_DEMO_POSITION_MANAGER = {
       p.symbol === signal.symbol && p.status === "OPEN"
     )) {
       return {
-        status: "ERROR",
+        status: "BLOCKED",
         message: "Position already open"
       };
     }
@@ -99,7 +103,7 @@ const SKR_DEMO_POSITION_MANAGER = {
 
     return {
       status: "OPEN",
-      position,
+      position: { ...position },
       wallet: SKR_PORTFOLIO.getSummary()
     };
   },
@@ -110,11 +114,15 @@ const SKR_DEMO_POSITION_MANAGER = {
       position.remainingQuantity
     );
 
-    if (quantity <= 0) return;
+    if (quantity <= 0) return 0;
 
     const pnl = (price - position.entry) * quantity;
 
-    position.remainingQuantity -= quantity;
+    position.remainingQuantity = Math.max(
+      0,
+      position.remainingQuantity - quantity
+    );
+
     position.realizedDemoPnL += pnl;
 
     position.partialExits.push({
@@ -124,6 +132,8 @@ const SKR_DEMO_POSITION_MANAGER = {
       pnl,
       time: Date.now()
     });
+
+    return pnl;
   },
 
   update(symbol, price, rsi, ema7, ema25, structure, atr) {
@@ -156,10 +166,12 @@ const SKR_DEMO_POSITION_MANAGER = {
       p.rsiAbove70 = true;
     }
 
+    // Stop loss check
     if (price <= p.stopLoss) {
       return this.close(p, price, "STOP_LOSS");
     }
 
+    // TP1: close 40%, move SL to entry
     if (!p.tp1Hit && price >= p.tp1) {
       p.tp1Hit = true;
       this.takePartial(p, 0.40, p.tp1, "TP1");
@@ -167,6 +179,7 @@ const SKR_DEMO_POSITION_MANAGER = {
       updates.push("TP1: 40% closed, SL moved to Entry");
     }
 
+    // TP2: close 30%, move SL to TP1
     if (p.tp1Hit && !p.tp2Hit && price >= p.tp2) {
       p.tp2Hit = true;
       this.takePartial(p, 0.30, p.tp2, "TP2");
@@ -174,6 +187,7 @@ const SKR_DEMO_POSITION_MANAGER = {
       updates.push("TP2: 30% closed, SL moved to TP1");
     }
 
+    // TP3: close 20%, activate trailing stop
     if (p.tp2Hit && !p.tp3Hit && price >= p.tp3) {
       p.tp3Hit = true;
       this.takePartial(p, 0.20, p.tp3, "TP3");
@@ -182,6 +196,7 @@ const SKR_DEMO_POSITION_MANAGER = {
       updates.push("TP3: 20% closed, trailing stop activated");
     }
 
+    // Trail the remaining 10%
     if (
       p.trailingActive &&
       Number.isFinite(atr) &&
@@ -193,6 +208,7 @@ const SKR_DEMO_POSITION_MANAGER = {
       );
     }
 
+    // RSI reversal with bearish confirmation
     const bearishTrend =
       ema7 < ema25 ||
       structure === "BEARISH_BOS" ||
@@ -208,7 +224,7 @@ const SKR_DEMO_POSITION_MANAGER = {
 
     return {
       status: "OPEN",
-      position: p,
+      position: { ...p },
       updates,
       wallet: SKR_PORTFOLIO.getSummary()
     };
@@ -229,16 +245,17 @@ const SKR_DEMO_POSITION_MANAGER = {
       };
     }
 
+    const remainingQuantity = position.remainingQuantity;
+
     const remainingPnL =
-      (exitPrice - position.entry) *
-      position.remainingQuantity;
+      (exitPrice - position.entry) * remainingQuantity;
 
     position.realizedDemoPnL += remainingPnL;
 
     position.partialExits.push({
       reason,
       price: exitPrice,
-      quantity: position.remainingQuantity,
+      quantity: remainingQuantity,
       pnl: remainingPnL,
       time: Date.now()
     });
@@ -257,24 +274,28 @@ const SKR_DEMO_POSITION_MANAGER = {
     if (settlement.status !== "SETTLED") {
       return {
         status: "SETTLEMENT_ERROR",
-        position,
+        position: { ...position },
         message: settlement.reason
       };
     }
 
     return {
       status: "CLOSED",
-      position,
+      position: { ...position },
       wallet: settlement.summary
     };
   },
 
   getOpenPositions() {
-    return this.positions.filter(p => p.status === "OPEN");
+    return this.positions
+      .filter(p => p.status === "OPEN")
+      .map(p => ({ ...p }));
   },
 
   getClosedPositions() {
-    return this.positions.filter(p => p.status === "CLOSED");
+    return this.positions
+      .filter(p => p.status === "CLOSED")
+      .map(p => ({ ...p }));
   }
 
 };
