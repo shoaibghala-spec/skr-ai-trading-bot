@@ -35,6 +35,53 @@ const SKR_CONTROLLER = {
     ]);
   },
 
+  refreshWalletPanel() {
+    if (typeof SKR_PORTFOLIO === "undefined") return;
+
+    const summary = SKR_PORTFOLIO.getSummary();
+
+    const balance = document.getElementById("walletBalance");
+    const invested = document.getElementById("walletInvested");
+    const reserve = document.getElementById("walletReserve");
+    const positions = document.getElementById("walletPositions");
+    const pnl = document.getElementById("walletPnL");
+
+    if (balance) {
+      balance.textContent = "$" + summary.availableBalance.toFixed(2);
+    }
+
+    if (invested) {
+      invested.textContent = "$" + summary.invested.toFixed(2);
+    }
+
+    if (reserve) {
+      reserve.textContent = "$" + SKR_PORTFOLIO.reserveBalance.toFixed(2);
+    }
+
+    if (positions) {
+      positions.textContent = String(summary.openPositions);
+    }
+
+    const closedPnL = SKR_PORTFOLIO.history.reduce(
+      (total, item) => total + (Number(item.demoPnL) || 0),
+      0
+    );
+
+    const openPartialPnL =
+      typeof SKR_DEMO_POSITION_MANAGER !== "undefined"
+        ? SKR_DEMO_POSITION_MANAGER.getOpenPositions().reduce(
+            (total, item) =>
+              total + (Number(item.realizedDemoPnL) || 0),
+            0
+          )
+        : 0;
+
+    if (pnl) {
+      pnl.textContent =
+        "$" + (closedPnL + openPartialPnL).toFixed(2);
+    }
+  },
+ 
   createPanel() {
     if (document.getElementById("signalPanel")) return;
 
