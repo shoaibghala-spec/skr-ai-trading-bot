@@ -70,38 +70,22 @@ button,select{padding:12px;border:0;border-radius:8px;margin:5px;background:#00c
 <p class="small">Always verify signals and manage risk.</p>
 </div>
 
-<script src="./api-config.js"></script>
-<script src="./app.js"></script>
-<script src="./watchlist.js"></script>
-<script src="./market.js"></script>
-<script src="./market-scanner.js"></script>
-<script src="./futures.js"></script>
-<script src="./futures-scanner.js"></script>
-<script src="./candles.js"></script>
-<script src="./indicators.js"></script>
-<script src="./market-structure.js"></script>
-<script src="./ai-analysis.js"></script>
-<script src="./news.js"></script>
-<script src="./economic-calendar.js"></script>
-<script src="./news-sentiment.js"></script>
-<script src="./volume-analysis.js"></script>
-<script src="./volume-confirmation.js"></script>
-<script src="./open-interest.js"></script>
-<script src="./market-sentiment.js"></script>
-<script src="./signals.js"></script>
-<script src="./trade-signals.js"></script>
 <script src="./risk-management.js"></script>
 <script src="./verdict-engine.js"></script>
 <script src="./early-warning.js"></script>
 
+<!-- Portfolio must load first -->
+<script src="./portfolio.js"></script>
+
 <!-- Demo Position Manager -->
 <script src="./demo-position-manager.js"></script>
 
+<!-- Controller loads after both -->
 <script src="./app-controller.js"></script>
+
 <script src="./risk-calculator.js"></script>
 <script src="./alerts.js"></script>
 <script src="./settings.js"></script>
-<script src="./portfolio.js"></script>
 <script src="./performance.js"></script>
 <script src="./dashboard.js"></script>
 <script src="./notifications.js"></script>
@@ -109,7 +93,7 @@ button,select{padding:12px;border:0;border-radius:8px;margin:5px;background:#00c
 <script src="./auto-refresh.js"></script>
 <script src="./trade-journal.js"></script>
 
-<script>
+ 
 async function loadMarket(){
  const status=document.getElementById("status");
  const coins=document.getElementById("coins");
