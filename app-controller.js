@@ -1,11 +1,12 @@
  
- // SKR AI TRADING BOT
+// SKR AI TRADING BOT
 // Integrated Demo Trading Controller
 // No real Binance orders are executed.
 
 const SKR_CONTROLLER = {
 
   started: false,
+  openedSignalKeys: new Set(),
 
   async start() {
     if (this.started) return;
@@ -298,7 +299,6 @@ const SKR_CONTROLLER = {
     const market =
       document.getElementById("market")?.value || "spot";
 
-    // Futures requires its own integrated candle and contract scanner.
     if (market === "futures") {
       list.textContent =
         "Futures analysis is not integrated yet. Please use Spot Demo mode.";
@@ -316,7 +316,8 @@ const SKR_CONTROLLER = {
         typeof SKR_INDICATORS === "undefined" ||
         typeof SKR_MARKET_STRUCTURE === "undefined" ||
         typeof SKR_TRADE_SIGNALS === "undefined" ||
-        typeof SKR_RISK === "undefined"
+        typeof SKR_RISK === "undefined" ||
+        typeof SKR_DEMO_POSITION_MANAGER === "undefined"
       ) {
         list.textContent =
           "One or more required modules are not loaded.";
@@ -365,7 +366,6 @@ const SKR_CONTROLLER = {
                 };
               }
 
-              // Exclude the latest potentially incomplete candle.
               const candles = result.candles.slice(0, -1);
 
               if (candles.length < 30) {
@@ -415,33 +415,58 @@ const SKR_CONTROLLER = {
               const structure =
                 SKR_MARKET_STRUCTURE.analyze(candles);
 
+              // Update an existing Demo position first.
+              // This happens even if new-entry volume is not confirmed.
+              const hadOpenPosition =
+                SKR_DEMO_POSITION_MANAGER
+                  .getOpenPositions()
+                  .some(p => p.symbol === symbol);
+
+              let positionUpdate = null;
+
+              if (hadOpenPosition) {
+                positionUpdate =
+                  SKR_DEMO_POSITION_MANAGER.update(
+                    symbol,
+                    currentPrice,
+                    analysis.rsi,
+                    analysis.ema7,
+                    analysis.ema25,
+                    structure,
+                    indicators.atr14
+                  );
+              }
+
               const volume =
                 SKR_VOLUME_CONFIRMATION.analyze(candles);
 
-            if (!volume || volume.status !== "READY") {
-  return {
-    symbol,
-    signal: "WAIT",
-    reason: "Volume data unavailable",
-    status: "WAIT"
-  };
-}
+              if (!volume || volume.status !== "READY") {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "Volume data unavailable",
+                  status: "WAIT",
+                  positionUpdate
+                };
+              }
 
-const buyerPercent = Number(volume.buyerVolumePercent);
+              const buyerPercent =
+                Number(volume.buyerVolumePercent);
 
-if (
-  volume.confirmed !== true ||
-  volume.pressure !== "BUYERS" ||
-  !Number.isFinite(buyerPercent) ||
-  buyerPercent < 55
-) {
-  return {
-    symbol,
-    signal: "WAIT",
-    reason: "BUY blocked: Buyer volume confirmation is insufficient",
-    status: "WAIT"
-  };
-}
+              if (
+                volume.confirmed !== true ||
+                volume.pressure !== "BUYERS" ||
+                !Number.isFinite(buyerPercent) ||
+                buyerPercent < 55
+              ) {
+                return {
+                  symbol,
+                  signal: "WAIT",
+                  reason: "BUY blocked: Buyer volume confirmation is insufficient",
+                  status: "WAIT",
+                  positionUpdate
+                };
+              }
 
               const risk =
                 SKR_RISK.detectMarketDanger(candles);
@@ -455,7 +480,8 @@ if (
                   symbol,
                   signal: "WAIT",
                   reason: risk?.reason || "Market risk detected",
-                  status: "RISK WARNING"
+                  status: "RISK WARNING",
+                  positionUpdate
                 };
               }
 
@@ -494,10 +520,47 @@ if (
                 return {
                   symbol,
                   signal: "WAIT",
-                  reason: trade?.reason || "Signal confirmation insufficient",
+                  reason: trade?.reason ||
+                    "Signal confirmation insufficient",
                   status: "WAIT",
-                  score: trade?.score ?? "--"
+                  score: trade?.score ?? "--",
+                  positionUpdate
                 };
+              }
+
+              let demoPositionStatus = "NO_NEW_POSITION";
+
+              // Open one Demo position for a new BUY setup.
+              if (trade.signal === "BUY" && !hadOpenPosition) {
+                const signalKey = [
+                  symbol,
+                  interval,
+                  trade.entry,
+                  trade.stopLoss,
+                  trade.takeProfit?.tp1
+                ].join("|");
+
+                if (!this.openedSignalKeys.has(signalKey)) {
+                  const opened =
+                    SKR_DEMO_POSITION_MANAGER.open({
+                      ...trade,
+                      symbol,
+                      quantity: 1
+                    });
+
+                  demoPositionStatus = opened.status;
+
+                  if (opened.status === "OPEN") {
+                    this.openedSignalKeys.add(signalKey);
+                  } else {
+                    demoPositionStatus =
+                      opened.message || opened.status;
+                  }
+                } else {
+                  demoPositionStatus = "SIGNAL_ALREADY_PROCESSED";
+                }
+              } else if (hadOpenPosition) {
+                demoPositionStatus = "POSITION_ALREADY_OPEN";
               }
 
               return {
@@ -518,6 +581,8 @@ if (
                 buyerVolumePercent: trade.buyerVolumePercent,
                 sellerVolumePercent: trade.sellerVolumePercent,
                 volumePressure: trade.volumePressure,
+                demoPositionStatus,
+                positionUpdate,
                 tradeExecuted: false
               };
 
@@ -623,6 +688,11 @@ if (
               ? item.reasons.join(" | ")
               : "Not available");
 
+          const demoStatus = document.createElement("p");
+          demoStatus.textContent =
+            "Demo Position: " +
+            (item.demoPositionStatus || "Not opened");
+
           row.append(
             entry,
             stop,
@@ -630,7 +700,8 @@ if (
             rr,
             details,
             volumeDetails,
-            reasons
+            reasons,
+            demoStatus
           );
         } else {
           const reason = document.createElement("p");
@@ -638,6 +709,20 @@ if (
             "Reason: " + (item.reason || "No confirmed setup");
 
           row.append(reason);
+        }
+
+        if (item.positionUpdate) {
+          const positionInfo = document.createElement("p");
+          positionInfo.textContent =
+            "Position update: " + item.positionUpdate.status;
+
+          if (item.positionUpdate.position) {
+            positionInfo.textContent +=
+              " | Demo PnL: " +
+              item.positionUpdate.position.realizedDemoPnL;
+          }
+
+          row.append(positionInfo);
         }
 
         const demo = document.createElement("p");
