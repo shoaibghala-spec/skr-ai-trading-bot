@@ -13,6 +13,7 @@ const SKR_CONTROLLER = {
     this.started = true;
 
     this.createPanel();
+    this.refreshWalletPanel();
     this.createNewsPanel();
 
     document.getElementById("refresh")
@@ -646,7 +647,7 @@ const SKR_CONTROLLER = {
 
         results.push(...batchResults);
       }
-
+      this.refreshWalletPanel();
       list.replaceChildren();
 
       const summary = document.createElement("p");
