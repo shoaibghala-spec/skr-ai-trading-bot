@@ -8,10 +8,10 @@ const SKR_PORTFOLIO = {
   initialBalance: 100,
   balance: 100,
 
-  maxPositionValue: 10,
+  maxPositionValue: 20,
   maxOpenPositions: 5,
   maxRiskPerTrade: 0.50,
-  reserveBalance: 50,
+  reserveBalance: 0,
 
   positions: [],
   history: [],
