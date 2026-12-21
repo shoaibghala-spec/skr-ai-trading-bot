@@ -1,7 +1,7 @@
  
-// SKR AI TRADING BOT
-// Smart Demo Capital Allocation
-// DEMO ONLY - No real Binance orders.
+ // SKR AI TRADING BOT
+ // Smart Demo Capital Allocation
+ // DEMO ONLY - No real Binance orders.
 
 const SKR_PORTFOLIO = {
 
@@ -17,27 +17,33 @@ const SKR_PORTFOLIO = {
   history: [],
 
   getSummary() {
-    const invested = this.positions
-      .filter(p => p.status === "OPEN")
-      .reduce((sum, p) => sum + p.invested, 0);
+    const open = this.positions.filter(
+      p => p.status === "OPEN"
+    );
+
+    const invested = open.reduce(
+      (sum, p) => sum + p.invested,
+      0
+    );
 
     return {
       initialBalance: this.initialBalance,
       availableBalance: Number(this.balance.toFixed(2)),
       invested: Number(invested.toFixed(2)),
-      openPositions: this.positions.filter(
-        p => p.status === "OPEN"
-      ).length,
+      totalEquity: Number((this.balance + invested).toFixed(2)),
+      openPositions: open.length,
       totalTrades: this.history.length,
       demoMode: true
     };
   },
 
-  calculateAllocation(entryPrice, stopLoss) {
+  allocatePosition(id, symbol, entryPrice, stopLoss) {
     const entry = Number(entryPrice);
     const sl = Number(stopLoss);
 
     if (
+      !id ||
+      !/^[A-Z0-9]{2,20}USDT$/.test(symbol) ||
       !Number.isFinite(entry) ||
       !Number.isFinite(sl) ||
       entry <= 0 ||
@@ -46,162 +52,105 @@ const SKR_PORTFOLIO = {
     ) {
       return {
         status: "ERROR",
-        reason: "Invalid entry or stop loss"
+        reason: "Invalid allocation details"
       };
     }
 
-    const riskDistance = entry - sl;
-    const riskBasedValue =
-      (this.maxRiskPerTrade * entry) / riskDistance;
-
-    const usableBalance = Math.max(
-      0,
-      this.balance - this.reserveBalance
-    );
-
-    const value = Math.min(
-      this.maxPositionValue,
-      riskBasedValue,
-      usableBalance
-    );
-
-    if (value <= 0) {
+    if (this.positions.some(p =>
+      p.id === id ||
+      (p.symbol === symbol && p.status === "OPEN")
+    )) {
       return {
         status: "BLOCKED",
-        reason: "Insufficient available capital"
+        reason: "Duplicate position"
       };
     }
 
-    return {
-      status: "READY",
-      investment: Number(value.toFixed(2)),
-      quantity: Number((value / entry).toFixed(8)),
-      estimatedRisk: Number(
-        (value * riskDistance / entry).toFixed(2)
-      )
-    };
-  },
-
-  addDemoTrade(symbol, side, quantity, entryPrice, stopLoss) {
-    const entry = Number(entryPrice);
-    const sl = Number(stopLoss);
-
-    if (
-      !/^[A-Z0-9]{2,20}USDT$/.test(symbol) ||
-      side !== "BUY" ||
-      !Number.isFinite(entry) ||
-      !Number.isFinite(sl) ||
-      entry <= 0 ||
-      sl <= 0 ||
-      sl >= entry
-    ) {
-      return {
-        status: "ERROR",
-        reason: "Invalid demo trade details"
-      };
-    }
-
-    const openPositions = this.positions.filter(
+    const open = this.positions.filter(
       p => p.status === "OPEN"
     );
 
-    if (openPositions.some(p => p.symbol === symbol)) {
-      return {
-        status: "BLOCKED",
-        reason: "Position already open for this symbol"
-      };
-    }
-
-    if (openPositions.length >= this.maxOpenPositions) {
+    if (open.length >= this.maxOpenPositions) {
       return {
         status: "BLOCKED",
         reason: "Maximum open positions reached"
       };
     }
 
-    const allocation = this.calculateAllocation(entry, sl);
+    const deployable = Math.max(
+      0,
+      this.balance - this.reserveBalance
+    );
 
-    if (allocation.status !== "READY") {
-      return allocation;
-    }
+    const riskDistance = entry - sl;
 
-    const requestedQty = Number(quantity);
+    const riskBasedValue =
+      (this.maxRiskPerTrade * entry) / riskDistance;
 
-    const qty = Number.isFinite(requestedQty) && requestedQty > 0
-      ? Math.min(requestedQty, allocation.quantity)
-      : allocation.quantity;
+    const investment = Math.min(
+      this.maxPositionValue,
+      riskBasedValue,
+      deployable
+    );
 
-    const invested = Number((qty * entry).toFixed(2));
-
-    if (
-      qty <= 0 ||
-      invested > allocation.investment ||
-      this.balance - invested < this.reserveBalance
-    ) {
+    if (!Number.isFinite(investment) || investment <= 0) {
       return {
         status: "BLOCKED",
-        reason: "Capital reserve protection"
+        reason: "Insufficient available capital"
       };
     }
 
-    const position = {
-      id: Date.now(),
+    const quantity = investment / entry;
+
+    const allocation = {
+      id,
       symbol,
-      side,
-      quantity: qty,
-      entryPrice: entry,
-      stopLoss: sl,
-      invested,
-      estimatedRisk: Number(
-        (qty * (entry - sl)).toFixed(2)
-      ),
+      invested: investment,
+      quantity,
+      estimatedRisk: quantity * riskDistance,
       status: "OPEN",
       createdAt: new Date().toISOString()
     };
 
     this.balance = Number(
-      (this.balance - invested).toFixed(2)
+      (this.balance - investment).toFixed(8)
     );
 
-    this.positions.push(position);
-    this.history.push(position);
+    this.positions.push(allocation);
+    this.history.push(allocation);
 
     return {
-      status: "DEMO_TRADE_CREATED",
-      position,
-      allocation: this.getSummary()
+      status: "ALLOCATED",
+      allocation: { ...allocation },
+      summary: this.getSummary()
     };
   },
 
-  closeDemoTrade(id, exitPrice) {
-    const position = this.positions.find(
+  settlePosition(id, totalPnL) {
+    const allocation = this.positions.find(
       p => p.id === id && p.status === "OPEN"
     );
 
-    const price = Number(exitPrice);
+    const pnl = Number(totalPnL);
 
-    if (!position || !Number.isFinite(price) || price <= 0) {
+    if (!allocation || !Number.isFinite(pnl)) {
       return {
         status: "ERROR",
-        reason: "Position or exit price invalid"
+        reason: "Allocation not found or invalid PnL"
       };
     }
 
-    const pnl = (price - position.entryPrice) *
-      position.quantity;
-
-    position.status = "CLOSED";
-    position.exitPrice = price;
-    position.demoPnL = Number(pnl.toFixed(2));
-    position.closedAt = new Date().toISOString();
+    allocation.status = "CLOSED";
+    allocation.demoPnL = Number(pnl.toFixed(2));
+    allocation.closedAt = new Date().toISOString();
 
     this.balance = Number(
-      (this.balance + position.invested + pnl).toFixed(2)
+      (this.balance + allocation.invested + pnl).toFixed(8)
     );
 
     return {
-      status: "DEMO_TRADE_CLOSED",
-      position,
+      status: "SETTLED",
+      allocation: { ...allocation },
       summary: this.getSummary()
     };
   },
