@@ -83,8 +83,7 @@ const SKR_CONTROLLER = {
         "$" + (closedPnL + openPartialPnL).toFixed(2);
     }
   },
- 
-  refreshOpenPositionsPanel() {
+refreshOpenPositionsPanel() {
     if (typeof SKR_DEMO_POSITION_MANAGER === "undefined") return;
 
     let panel = document.getElementById("openPositionsPanel");
