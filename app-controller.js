@@ -14,6 +14,7 @@ const SKR_CONTROLLER = {
 
     this.createPanel();
     this.refreshWalletPanel();
+    this.refreshOpenPositionsPanel();
     this.createNewsPanel();
 
     document.getElementById("refresh")
@@ -83,6 +84,93 @@ const SKR_CONTROLLER = {
     }
   },
  
+  refreshOpenPositionsPanel() {
+    if (typeof SKR_DEMO_POSITION_MANAGER === "undefined") return;
+
+    let panel = document.getElementById("openPositionsPanel");
+
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "openPositionsPanel";
+      panel.className = "panel";
+
+      const heading = document.createElement("h3");
+      heading.textContent = "SKR AI OPEN DEMO POSITIONS";
+
+      panel.append(heading);
+
+      const signalPanel = document.getElementById("signalPanel");
+
+      if (signalPanel) {
+        signalPanel.before(panel);
+      } else {
+        document.body.append(panel);
+      }
+    }
+
+    const positions =
+      SKR_DEMO_POSITION_MANAGER.getOpenPositions();
+
+    panel.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = "SKR AI OPEN DEMO POSITIONS";
+    panel.append(heading);
+
+    if (!positions.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No open demo positions.";
+      panel.append(empty);
+      return;
+    }
+
+    positions.forEach(position => {
+      const card = document.createElement("div");
+      card.className = "coin";
+
+      const title = document.createElement("strong");
+      title.textContent = position.symbol + " | OPEN";
+
+      const entry = document.createElement("p");
+      entry.textContent = "Entry: " + position.entry;
+
+      const invested = document.createElement("p");
+      invested.textContent =
+        "Invested: $" + position.invested.toFixed(2);
+
+      const stop = document.createElement("p");
+      stop.textContent = "Stop Loss: " + position.stopLoss;
+
+      const targets = document.createElement("p");
+      targets.textContent =
+        "TP1: " + position.tp1 +
+        " | TP2: " + position.tp2 +
+        " | TP3: " + position.tp3;
+
+      const quantity = document.createElement("p");
+      quantity.textContent =
+        "Remaining Quantity: " +
+        position.remainingQuantity;
+
+      const pnl = document.createElement("p");
+      pnl.textContent =
+        "Realized Demo P&L: $" +
+        position.realizedDemoPnL.toFixed(4);
+
+      card.append(
+        title,
+        entry,
+        invested,
+        stop,
+        targets,
+        quantity,
+        pnl
+      );
+
+      panel.append(card);
+    });
+  },
+
   createPanel() {
     if (document.getElementById("signalPanel")) return;
 
@@ -648,6 +736,7 @@ const SKR_CONTROLLER = {
         results.push(...batchResults);
       }
       this.refreshWalletPanel();
+      this.refreshOpenPositionsPanel();
       list.replaceChildren();
 
       const summary = document.createElement("p");
