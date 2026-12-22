@@ -1,6 +1,7 @@
+ 
 // SKR AI TRADING BOT
-// Demo Trade Journal
-// Local browser storage only.
+// Permanent Demo Trade Journal
+// Saves closed demo trades in browser storage.
 
 const SKR_TRADE_JOURNAL = {
 
@@ -8,9 +9,11 @@ const SKR_TRADE_JOURNAL = {
 
   getAll() {
     try {
-      return JSON.parse(
+      const data = JSON.parse(
         localStorage.getItem(this.storageKey) || "[]"
       );
+
+      return Array.isArray(data) ? data : [];
     } catch {
       return [];
     }
@@ -25,14 +28,17 @@ const SKR_TRADE_JOURNAL = {
     }
 
     const record = {
-      id: Date.now(),
-      symbol: String(trade.symbol || ""),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      symbol: String(trade.symbol || "").toUpperCase(),
       market: trade.market === "FUTURES" ? "FUTURES" : "SPOT",
-      side: trade.side,
+      side: String(trade.side || "BUY").toUpperCase(),
       entryPrice: Number(trade.entryPrice),
       exitPrice: Number(trade.exitPrice),
+      quantity: Number(trade.quantity || 0),
       pnl: Number(trade.pnl),
-      createdAt: new Date().toISOString()
+      exitReason: String(trade.exitReason || "CLOSED"),
+      createdAt: trade.createdAt || new Date().toISOString(),
+      closedAt: new Date().toISOString()
     };
 
     if (
@@ -41,8 +47,10 @@ const SKR_TRADE_JOURNAL = {
       !Number.isFinite(record.entryPrice) ||
       !Number.isFinite(record.exitPrice) ||
       !Number.isFinite(record.pnl) ||
+      !Number.isFinite(record.quantity) ||
       record.entryPrice <= 0 ||
-      record.exitPrice <= 0
+      record.exitPrice <= 0 ||
+      record.quantity < 0
     ) {
       return {
         status: "ERROR",
@@ -57,7 +65,7 @@ const SKR_TRADE_JOURNAL = {
     try {
       localStorage.setItem(
         this.storageKey,
-        JSON.stringify(history.slice(0, 500))
+        JSON.stringify(history.slice(0, 1000))
       );
 
       return {
@@ -70,6 +78,34 @@ const SKR_TRADE_JOURNAL = {
         reason: "Could not save trade"
       };
     }
+  },
+
+  getSummary() {
+    const trades = this.getAll();
+
+    const profitable = trades.filter(t => t.pnl > 0);
+    const losing = trades.filter(t => t.pnl < 0);
+
+    const totalProfit = profitable.reduce(
+      (sum, t) => sum + t.pnl, 0
+    );
+
+    const totalLoss = losing.reduce(
+      (sum, t) => sum + Math.abs(t.pnl), 0
+    );
+
+    return {
+      totalTrades: trades.length,
+      profitableTrades: profitable.length,
+      losingTrades: losing.length,
+      breakevenTrades: trades.filter(t => t.pnl === 0).length,
+      totalProfit: Number(totalProfit.toFixed(4)),
+      totalLoss: Number(totalLoss.toFixed(4)),
+      netPnL: Number((totalProfit - totalLoss).toFixed(4)),
+      winRate: trades.length
+        ? Number((profitable.length / trades.length * 100).toFixed(2))
+        : 0
+    };
   },
 
   clear() {
