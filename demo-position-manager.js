@@ -74,6 +74,9 @@ const SKR_DEMO_POSITION_MANAGER = {
     const position = {
       id,
       symbol: signal.symbol,
+      market: signal.market === "FUTURES" ? "FUTURES" : "SPOT",
+      side: "BUY",
+
       entry,
       stopLoss,
       tp1,
@@ -166,12 +169,10 @@ const SKR_DEMO_POSITION_MANAGER = {
       p.rsiAbove70 = true;
     }
 
-    // Stop loss check
     if (price <= p.stopLoss) {
       return this.close(p, price, "STOP_LOSS");
     }
 
-    // TP1: close 40%, move SL to entry
     if (!p.tp1Hit && price >= p.tp1) {
       p.tp1Hit = true;
       this.takePartial(p, 0.40, p.tp1, "TP1");
@@ -179,7 +180,6 @@ const SKR_DEMO_POSITION_MANAGER = {
       updates.push("TP1: 40% closed, SL moved to Entry");
     }
 
-    // TP2: close 30%, move SL to TP1
     if (p.tp1Hit && !p.tp2Hit && price >= p.tp2) {
       p.tp2Hit = true;
       this.takePartial(p, 0.30, p.tp2, "TP2");
@@ -187,7 +187,6 @@ const SKR_DEMO_POSITION_MANAGER = {
       updates.push("TP2: 30% closed, SL moved to TP1");
     }
 
-    // TP3: close 20%, activate trailing stop
     if (p.tp2Hit && !p.tp3Hit && price >= p.tp3) {
       p.tp3Hit = true;
       this.takePartial(p, 0.20, p.tp3, "TP3");
@@ -196,7 +195,6 @@ const SKR_DEMO_POSITION_MANAGER = {
       updates.push("TP3: 20% closed, trailing stop activated");
     }
 
-    // Trail the remaining 10%
     if (
       p.trailingActive &&
       Number.isFinite(atr) &&
@@ -208,7 +206,6 @@ const SKR_DEMO_POSITION_MANAGER = {
       );
     }
 
-    // RSI reversal with bearish confirmation
     const bearishTrend =
       ema7 < ema25 ||
       structure === "BEARISH_BOS" ||
@@ -279,9 +276,32 @@ const SKR_DEMO_POSITION_MANAGER = {
       };
     }
 
+    // Save completed trade in the persistent local journal.
+    let journalResult = {
+      status: "UNAVAILABLE"
+    };
+
+    if (
+      typeof SKR_TRADE_JOURNAL !== "undefined" &&
+      typeof SKR_TRADE_JOURNAL.add === "function"
+    ) {
+      journalResult = SKR_TRADE_JOURNAL.add({
+        symbol: position.symbol,
+        market: position.market,
+        side: position.side,
+        entryPrice: position.entry,
+        exitPrice,
+        quantity: position.initialQuantity,
+        pnl: Number(position.realizedDemoPnL.toFixed(8)),
+        exitReason: reason,
+        createdAt: new Date(position.openedAt).toISOString()
+      });
+    }
+
     return {
       status: "CLOSED",
       position: { ...position },
+      journal: journalResult,
       wallet: settlement.summary
     };
   },
