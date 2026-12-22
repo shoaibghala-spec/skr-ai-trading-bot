@@ -57,7 +57,8 @@ const SKR_CONTROLLER = {
     }
 
     if (reserve) {
-      reserve.textContent = "$" + SKR_PORTFOLIO.reserveBalance.toFixed(2);
+      reserve.textContent =
+        "$" + SKR_PORTFOLIO.reserveBalance.toFixed(2);
     }
 
     if (positions) {
@@ -83,8 +84,12 @@ const SKR_CONTROLLER = {
         "$" + (closedPnL + openPartialPnL).toFixed(2);
     }
   },
-refreshOpenPositionsPanel() {
+
+  refreshOpenPositionsPanel() {
     if (typeof SKR_DEMO_POSITION_MANAGER === "undefined") return;
+
+    const walletBalance = document.getElementById("walletBalance");
+    const walletPanel = walletBalance?.closest(".panel");
 
     let panel = document.getElementById("openPositionsPanel");
 
@@ -92,29 +97,32 @@ refreshOpenPositionsPanel() {
       panel = document.createElement("div");
       panel.id = "openPositionsPanel";
       panel.className = "panel";
+    }
 
-      const heading = document.createElement("h3");
-      heading.textContent = "SKR AI OPEN DEMO POSITIONS";
-
-      panel.append(heading);
-
+    // Place Open Positions immediately after Demo Wallet.
+    if (walletPanel) {
+      walletPanel.after(panel);
+    } else {
       const signalPanel = document.getElementById("signalPanel");
 
       if (signalPanel) {
         signalPanel.before(panel);
-      } else {
+      } else if (!panel.isConnected) {
         document.body.append(panel);
       }
     }
-
-    const positions =
-      SKR_DEMO_POSITION_MANAGER.getOpenPositions();
 
     panel.replaceChildren();
 
     const heading = document.createElement("h3");
     heading.textContent = "SKR AI OPEN DEMO POSITIONS";
     panel.append(heading);
+
+    const positions = SKR_DEMO_POSITION_MANAGER.getOpenPositions();
+
+    const count = document.createElement("p");
+    count.textContent = "Open Positions: " + positions.length;
+    panel.append(count);
 
     if (!positions.length) {
       const empty = document.createElement("p");
@@ -126,16 +134,21 @@ refreshOpenPositionsPanel() {
     positions.forEach(position => {
       const card = document.createElement("div");
       card.className = "coin";
+      card.style.display = "block";
+      card.style.padding = "12px";
+      card.style.marginBottom = "10px";
 
       const title = document.createElement("strong");
       title.textContent = position.symbol + " | OPEN";
+      title.style.color = "#00e5a0";
 
       const entry = document.createElement("p");
       entry.textContent = "Entry: " + position.entry;
 
       const invested = document.createElement("p");
       invested.textContent =
-        "Invested: $" + position.invested.toFixed(2);
+        "Invested: $" +
+        (Number(position.invested) || 0).toFixed(2);
 
       const stop = document.createElement("p");
       stop.textContent = "Stop Loss: " + position.stopLoss;
@@ -148,13 +161,12 @@ refreshOpenPositionsPanel() {
 
       const quantity = document.createElement("p");
       quantity.textContent =
-        "Remaining Quantity: " +
-        position.remainingQuantity;
+        "Remaining Quantity: " + position.remainingQuantity;
 
       const pnl = document.createElement("p");
       pnl.textContent =
         "Realized Demo P&L: $" +
-        position.realizedDemoPnL.toFixed(4);
+        (Number(position.realizedDemoPnL) || 0).toFixed(4);
 
       card.append(
         title,
@@ -174,6 +186,7 @@ refreshOpenPositionsPanel() {
     if (document.getElementById("signalPanel")) return;
 
     const existingList = document.getElementById("signalList");
+
     const panel = existingList?.closest(".panel") ||
       document.createElement("div");
 
@@ -331,7 +344,10 @@ refreshOpenPositionsPanel() {
 
               row.append(title, summary, details);
 
-              if (article.url && article.url.startsWith("https://")) {
+              if (
+                article.url &&
+                article.url.startsWith("https://")
+              ) {
                 const link = document.createElement("a");
                 link.href = article.url;
                 link.target = "_blank";
@@ -550,8 +566,7 @@ refreshOpenPositionsPanel() {
               const structure =
                 SKR_MARKET_STRUCTURE.analyze(candles);
 
-              // Update an existing Demo position first.
-              // This happens even if new-entry volume is not confirmed.
+              // Update existing Demo position first.
               const hadOpenPosition =
                 SKR_DEMO_POSITION_MANAGER
                   .getOpenPositions()
@@ -597,7 +612,8 @@ refreshOpenPositionsPanel() {
                 return {
                   symbol,
                   signal: "WAIT",
-                  reason: "BUY blocked: Buyer volume confirmation is insufficient",
+                  reason:
+                    "BUY blocked: Buyer volume confirmation is insufficient",
                   status: "WAIT",
                   positionUpdate
                 };
@@ -655,7 +671,8 @@ refreshOpenPositionsPanel() {
                 return {
                   symbol,
                   signal: "WAIT",
-                  reason: trade?.reason ||
+                  reason:
+                    trade?.reason ||
                     "Signal confirmation insufficient",
                   status: "WAIT",
                   score: trade?.score ?? "--",
@@ -734,8 +751,10 @@ refreshOpenPositionsPanel() {
 
         results.push(...batchResults);
       }
+
       this.refreshWalletPanel();
       this.refreshOpenPositionsPanel();
+
       list.replaceChildren();
 
       const summary = document.createElement("p");
@@ -804,7 +823,9 @@ refreshOpenPositionsPanel() {
           const details = document.createElement("p");
           details.textContent =
             "RSI: " +
-            (Number.isFinite(item.rsi) ? item.rsi.toFixed(2) : "--") +
+            (Number.isFinite(item.rsi)
+              ? item.rsi.toFixed(2)
+              : "--") +
             " | ATR: " + item.atr +
             " | Structure: " + item.structure;
 
