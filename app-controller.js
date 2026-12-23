@@ -182,6 +182,122 @@ const SKR_CONTROLLER = {
     });
   },
 
+  createPerformancePanel() {
+    let panel = document.getElementById("performancePanel");
+
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "performancePanel";
+      panel.className = "panel";
+    }
+
+    const openPanel = document.getElementById("openPositionsPanel");
+
+    if (openPanel) {
+      openPanel.after(panel);
+    } else {
+      const wallet = document.getElementById("walletBalance");
+      const walletPanel = wallet?.closest(".panel");
+
+      if (walletPanel) walletPanel.after(panel);
+      else document.body.append(panel);
+    }
+
+    this.refreshPerformancePanel();
+  },
+
+  refreshPerformancePanel() {
+    const panel = document.getElementById("performancePanel");
+
+    if (!panel) return;
+
+    panel.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = "SKR AI TRADING PERFORMANCE";
+    panel.append(heading);
+
+    if (typeof SKR_TRADE_JOURNAL === "undefined") {
+      const message = document.createElement("p");
+      message.textContent = "Trade Journal not loaded.";
+      panel.append(message);
+      return;
+    }
+
+    const summary = SKR_TRADE_JOURNAL.getSummary();
+    const trades = SKR_TRADE_JOURNAL.getAll();
+
+    const addStat = (label, value) => {
+      const row = document.createElement("p");
+      row.textContent = label + ": " + value;
+      panel.append(row);
+    };
+
+    addStat("Total Closed Trades", summary.totalTrades);
+    addStat("Profitable Trades", summary.profitableTrades);
+    addStat("Losing Trades", summary.losingTrades);
+    addStat("Breakeven Trades", summary.breakevenTrades);
+    addStat("Total Profit", "$" + summary.totalProfit.toFixed(4));
+    addStat("Total Loss", "$" + summary.totalLoss.toFixed(4));
+
+    const net = document.createElement("p");
+    net.textContent = "Net P&L: $" + summary.netPnL.toFixed(4);
+    net.style.color = summary.netPnL >= 0 ? "#00e5a0" : "#ff6464";
+    panel.append(net);
+
+    addStat("Win Rate", summary.winRate + "%");
+
+    const divider = document.createElement("hr");
+    panel.append(divider);
+
+    const recentHeading = document.createElement("h4");
+    recentHeading.textContent = "RECENT CLOSED TRADES";
+    panel.append(recentHeading);
+
+    if (!trades.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No completed trades recorded yet.";
+      panel.append(empty);
+      return;
+    }
+
+    trades.slice(0, 10).forEach(trade => {
+      const row = document.createElement("div");
+      row.className = "coin";
+      row.style.display = "block";
+      row.style.padding = "10px";
+
+      const title = document.createElement("strong");
+      title.textContent =
+        trade.symbol + " | " +
+        (trade.pnl > 0 ? "PROFIT" : trade.pnl < 0 ? "LOSS" : "BREAKEVEN");
+
+      title.style.color =
+        trade.pnl > 0 ? "#00e5a0" :
+        trade.pnl < 0 ? "#ff6464" : "#ffd166";
+
+      const result = document.createElement("p");
+      result.textContent =
+        "P&L: $" + Number(trade.pnl).toFixed(4);
+
+      const details = document.createElement("p");
+      details.textContent =
+        "Entry: " + trade.entryPrice +
+        " | Exit: " + trade.exitPrice;
+
+      const reason = document.createElement("p");
+      reason.textContent = "Close Reason: " + trade.exitReason;
+
+      const date = document.createElement("p");
+      date.textContent =
+        "Closed: " +
+        new Date(trade.closedAt).toLocaleString();
+
+      row.append(title, result, details, reason, date);
+      panel.append(row);
+    });
+  },
+
   createPanel() {
     if (document.getElementById("signalPanel")) return;
 
