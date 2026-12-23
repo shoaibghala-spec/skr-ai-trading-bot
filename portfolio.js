@@ -1,7 +1,7 @@
  
- // SKR AI TRADING BOT
- // Smart Demo Capital Allocation
- // DEMO ONLY - No real Binance orders.
+// SKR AI TRADING BOT
+// Smart Demo Capital Allocation
+// DEMO ONLY - No real Binance orders.
 
 const SKR_PORTFOLIO = {
 
@@ -37,18 +37,27 @@ const SKR_PORTFOLIO = {
     };
   },
 
-  allocatePosition(id, symbol, entryPrice, stopLoss) {
+  allocatePosition(id, symbol, entryPrice, stopLoss, side = "BUY") {
     const entry = Number(entryPrice);
     const sl = Number(stopLoss);
+
+    side = String(side).toUpperCase();
+
+    const validSide = side === "BUY" || side === "SELL";
+
+    const validStop = side === "BUY"
+      ? sl < entry
+      : sl > entry;
 
     if (
       !id ||
       !/^[A-Z0-9]{2,20}USDT$/.test(symbol) ||
+      !validSide ||
       !Number.isFinite(entry) ||
       !Number.isFinite(sl) ||
       entry <= 0 ||
       sl <= 0 ||
-      sl >= entry
+      !validStop
     ) {
       return {
         status: "ERROR",
@@ -82,7 +91,7 @@ const SKR_PORTFOLIO = {
       this.balance - this.reserveBalance
     );
 
-    const riskDistance = entry - sl;
+    const riskDistance = Math.abs(entry - sl);
 
     const riskBasedValue =
       (this.maxRiskPerTrade * entry) / riskDistance;
@@ -105,7 +114,10 @@ const SKR_PORTFOLIO = {
     const allocation = {
       id,
       symbol,
+      side,
       invested: investment,
+      entry,
+      stopLoss: sl,
       quantity,
       estimatedRisk: quantity * riskDistance,
       status: "OPEN",
@@ -141,7 +153,7 @@ const SKR_PORTFOLIO = {
     }
 
     allocation.status = "CLOSED";
-    allocation.demoPnL = Number(pnl.toFixed(2));
+    allocation.demoPnL = Number(pnl.toFixed(8));
     allocation.closedAt = new Date().toISOString();
 
     this.balance = Number(
