@@ -12,11 +12,12 @@ const SKR_CONTROLLER = {
     if (this.started) return;
     this.started = true;
 
-    this.createPanel();
-    this.refreshWalletPanel();
-    this.refreshOpenPositionsPanel();
-    this.createPerformancePanel();
-    this.createNewsPanel();
+this.createPanel();
+this.refreshWalletPanel();
+this.refreshOpenPositionsPanel();
+this.createPerformancePanel();
+this.refreshPerformancePanel();
+this.createNewsPanel();
 
     document.getElementById("refresh")
       ?.addEventListener("click", async () => {
