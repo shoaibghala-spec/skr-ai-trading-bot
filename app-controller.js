@@ -15,6 +15,7 @@ const SKR_CONTROLLER = {
     this.createPanel();
     this.refreshWalletPanel();
     this.refreshOpenPositionsPanel();
+    this.createPerformancePanel();
     this.createNewsPanel();
 
     document.getElementById("refresh")
