@@ -324,5 +324,31 @@ const SKR_DEMO_POSITION_MANAGER = {
       .filter(p => p.status === "CLOSED")
       .map(p => ({ ...p }));
   }
+  closeAllDemo(priceMap = {}) {
+    const openPositions = this.positions.filter(
+      p => p.status === "OPEN"
+    );
 
+    const results = [];
+
+    openPositions.forEach(position => {
+      const price = Number(
+        priceMap[position.symbol] || position.entry
+      );
+
+      const result = this.close(
+        position,
+        price,
+        "MANUAL_CLOSE_ALL"
+      );
+
+      results.push(result);
+    });
+
+    return {
+      status: "COMPLETED",
+      closed: results.length,
+      results
+    };
+  },
 };
