@@ -13,6 +13,27 @@ const SKR_CONTROLLER = {
     this.started = true;
 
 this.createPanel();
+       // SKR BOT EMERGENCY PAUSE
+    let pausePanel = document.getElementById("skrBotControls");
+
+    if (!pausePanel) {
+      pausePanel = document.createElement("div");
+      pausePanel.id = "skrBotControls";
+      pausePanel.className = "panel";
+
+      const pauseButton = document.createElement("button");
+      pauseButton.id = "skrPauseButton";
+      pauseButton.textContent = "PAUSE BOT";
+
+      pauseButton.addEventListener("click", () => {
+        SKR_DEMO_POSITION_MANAGER.autoEntryEnabled = false;
+        pauseButton.textContent = "BOT PAUSED";
+        pauseButton.disabled = true;
+      });
+
+      pausePanel.append(pauseButton);
+      document.body.prepend(pausePanel);
+    }
 this.refreshWalletPanel();
 this.refreshOpenPositionsPanel();
 this.createPerformancePanel();
