@@ -318,37 +318,38 @@ const SKR_DEMO_POSITION_MANAGER = {
       .filter(p => p.status === "OPEN")
       .map(p => ({ ...p }));
   },
-
+ 
   getClosedPositions() {
     return this.positions
       .filter(p => p.status === "CLOSED")
       .map(p => ({ ...p }));
-  }
-  closeAllDemo(priceMap = {}) {
-    const openPositions = this.positions.filter(
-      p => p.status === "OPEN"
-    );
+  },
 
+  closeAllDemo(priceMap = {}) {
+    const openPositions = this.getOpenPositions();
     const results = [];
 
-    openPositions.forEach(position => {
-      const price = Number(
-        priceMap[position.symbol] || position.entry
-      );
+    for (const position of openPositions) {
+      const price = Number(priceMap[position.symbol]);
 
-      const result = this.close(
-        position,
-        price,
-        "MANUAL_CLOSE_ALL"
-      );
+      if (!Number.isFinite(price) || price <= 0) {
+        results.push({
+          status: "ERROR",
+          symbol: position.symbol,
+          message: "Fresh market price required"
+        });
+        continue;
+      }
 
-      results.push(result);
-    });
+      results.push(
+        this.close(position, price, "MANUAL_CLOSE_ALL")
+      );
+    }
 
     return {
       status: "COMPLETED",
-      closed: results.length,
+      closed: results.filter(r => r.status === "CLOSED").length,
       results
     };
-  },
-};
+  }
+   
