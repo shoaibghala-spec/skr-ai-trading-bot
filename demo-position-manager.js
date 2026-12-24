@@ -6,8 +6,15 @@
 const SKR_DEMO_POSITION_MANAGER = {
 
   positions: [],
-
+  autoEntryEnabled: false,
+ 
   open(signal) {
+       if (!this.autoEntryEnabled) {
+      return {
+        status: "PAUSED",
+        message: "New demo trades are disabled"
+      };
+    }
     if (
       !signal ||
       signal.signal !== "BUY" ||
