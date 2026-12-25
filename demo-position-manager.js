@@ -7,14 +7,15 @@ const SKR_DEMO_POSITION_MANAGER = {
 
   positions: [],
   autoEntryEnabled: false,
- 
+
   open(signal) {
-       if (!this.autoEntryEnabled) {
+    if (!this.autoEntryEnabled) {
       return {
         status: "PAUSED",
         message: "New demo trades are disabled"
       };
     }
+
     if (
       !signal ||
       signal.signal !== "BUY" ||
@@ -119,6 +120,16 @@ const SKR_DEMO_POSITION_MANAGER = {
   },
 
   takePartial(position, fraction, price, reason) {
+    if (
+      !position ||
+      !Number.isFinite(Number(price)) ||
+      price <= 0 ||
+      !Number.isFinite(Number(fraction)) ||
+      fraction <= 0
+    ) {
+      return 0;
+    }
+
     const quantity = Math.min(
       position.initialQuantity * fraction,
       position.remainingQuantity
@@ -283,7 +294,6 @@ const SKR_DEMO_POSITION_MANAGER = {
       };
     }
 
-    // Save completed trade in the persistent local journal.
     let journalResult = {
       status: "UNAVAILABLE"
     };
@@ -318,7 +328,7 @@ const SKR_DEMO_POSITION_MANAGER = {
       .filter(p => p.status === "OPEN")
       .map(p => ({ ...p }));
   },
- 
+
   getClosedPositions() {
     return this.positions
       .filter(p => p.status === "CLOSED")
@@ -352,4 +362,4 @@ const SKR_DEMO_POSITION_MANAGER = {
       results
     };
   }
-   
+};
