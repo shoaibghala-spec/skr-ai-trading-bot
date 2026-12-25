@@ -628,16 +628,7 @@ this.createNewsPanel();
 
       list.textContent =
         "Analyzing " + symbols.length + " coins...";
-      if (!SKR_DEMO_POSITION_MANAGER.autoEntryEnabled) {
-        list.textContent =
-          "BOT PAUSED - New Demo Trades are disabled.";
 
-        this.refreshWalletPanel();
-        this.refreshOpenPositionsPanel();
-        this.refreshPerformancePanel();
-
-        return;
-      }
       const results = [];
 
       for (let i = 0; i < symbols.length; i += 8) {
@@ -831,7 +822,11 @@ this.createNewsPanel();
               let demoPositionStatus = "NO_NEW_POSITION";
 
               // Open one Demo position for a new BUY setup.
-              if (trade.signal === "BUY" && !hadOpenPosition) {
+              if (
+  trade.signal === "BUY" &&
+  !hadOpenPosition &&
+  SKR_DEMO_POSITION_MANAGER.autoEntryEnabled
+) {
                 const signalKey = [
                   symbol,
                   interval,
@@ -902,7 +897,8 @@ this.createNewsPanel();
 
       this.refreshWalletPanel();
       this.refreshOpenPositionsPanel();
-
+      this.refreshPerformancePanel();
+     
       list.replaceChildren();
 
       const summary = document.createElement("p");
